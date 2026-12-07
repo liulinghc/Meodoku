@@ -4,7 +4,8 @@
  * - 写入防抖：touch() 只标脏，由主循环 tick() 到点落盘（不依赖定时器，便于测试）
  * - 双槽：主槽 + 备份槽，主槽不可用时回退
  *
- * schema 4（S5.1）：新增 coachSeen（首次规则卡已读标记）。
+ * schema 4（S5.1/S7）：新增 coachSeen（首次规则卡已读标记）与
+ * excludePaidSeen（首次付费排除说明已读）；旧档缺字段时默认 false。
  * 关卡重排迁移：schema 1 按稳定 ID 映射；schema 2/3 先按旧播放顺序快照
  * （levels/legacy-order.js）找回旧 ID，再按稳定 ID 映射到新序号。
  * 被教学曲线替换的旧第 1–30 关不挂接到新题面，只保证新关卡可进入。
@@ -64,6 +65,7 @@ function defaults() {
     cosmetics: { skins: { cream: true }, current: 'cream' },
     guideSeen: false,
     coachSeen: {},
+    excludePaidSeen: false,
     settings: {
       sound: true,
       haptic: true,
@@ -461,6 +463,7 @@ function normalize(raw) {
   d.cosmetics = normalizeCosmetics(raw.cosmetics);
   d.guideSeen = bool(raw.guideSeen, false);
   d.coachSeen = normalizeCoachSeen(raw.coachSeen);
+  d.excludePaidSeen = bool(raw.excludePaidSeen, false);
 
   var st = obj(raw.settings);
   if (st) {

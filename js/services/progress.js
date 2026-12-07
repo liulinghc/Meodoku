@@ -226,6 +226,18 @@ Progress.prototype.markCoachSeen = function (id) {
   this.save.touch();
 };
 
+/* ---------------- 首次付费排除说明 ---------------- */
+
+Progress.prototype.excludePaidSeen = function () {
+  return !!this.d().excludePaidSeen;
+};
+
+Progress.prototype.markExcludePaidSeen = function () {
+  if (this.d().excludePaidSeen) return;
+  this.d().excludePaidSeen = true;
+  this.save.touch();
+};
+
 /* ---------------- 统计 ---------------- */
 
 Progress.prototype.addCatsPlaced = function (n) {

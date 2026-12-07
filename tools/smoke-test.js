@@ -425,8 +425,13 @@ check('第二页展示三态点击', app.sm.top().page === 1 &&
   app.renderer.ctx.texts.indexOf(copyMod.guideTap1) !== -1);
 tap(guideL.cta.x + guideL.cta.w / 2, guideL.cta.y + guideL.cta.h / 2);
 frames(app, 1);
-check('第三页展示新手保护', app.sm.top().page === 2 &&
-  app.renderer.ctx.texts.indexOf(copyMod.guideGuardLine1) !== -1);
+check('第三页展示工具与新手保护', app.sm.top().page === 2 &&
+  app.renderer.ctx.texts.indexOf(copyMod.guideGuardLine1) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copyMod.guideExcludeLine) !== -1);
+var guideLineBottom = guideL.tip.y + 44 * app.layout.s + 3 * 21 * app.layout.s +
+  app.theme.font.guideNote;
+check('第三页四条说明在卡片内', guideLineBottom <= guideL.tip.y + guideL.tip.h + 0.5,
+  'bottom=' + guideLineBottom.toFixed(1) + ' cardBottom=' + (guideL.tip.y + guideL.tip.h).toFixed(1));
 tap(guideL.cta.x + guideL.cta.w / 2, guideL.cta.y + guideL.cta.h / 2);
 frames(app, 2);
 check('读完三页关闭玩法说明回到首页', sceneName(app) === 'home');
@@ -548,6 +553,25 @@ check('棋盘 X 统一白色主笔加暖棕细描边',
   xCtx.strokes[1].color === themeBase.color.xLight &&
   xCtx.strokes[0].width > xCtx.strokes[1].width,
   'strokes=' + JSON.stringify(xCtx.strokes));
+var exIconCtx = new FakeCtx();
+var exIconR = {
+  ctx: exIconCtx,
+  strokeRoundRect: function (x, y, w, h, r, color, lw) {
+    exIconCtx.strokeStyle = color;
+    exIconCtx.lineWidth = lw;
+    exIconCtx.stroke();
+  },
+  line: function (x1, y1, x2, y2, color, lw) {
+    exIconCtx.strokeStyle = color;
+    exIconCtx.lineWidth = lw;
+    exIconCtx.stroke();
+  }
+};
+drawMod.iconExclude(exIconR, 30, 30, 20, '#6E4A42');
+check('排除图标画多枚 X 表示批量标空',
+  exIconCtx.strokes.length === 5 &&
+  exIconCtx.strokes.every(function (s) { return s.color === '#6E4A42'; }),
+  'strokes=' + exIconCtx.strokes.length);
 check('圆润中文字体栈已启用', /PingFang SC/.test(app.renderer.ctx.font || ''),
   'font=' + app.renderer.ctx.font);
 check('子页面标题字号大于正文、小于首页标题',
@@ -940,6 +964,17 @@ check('冲突提示说明原因', app.toast.text === copy.errorRow, 'toast=' + a
 check('冲突触发棋盘震动', game.shakeT > 0, 'shakeT=' + game.shakeT);
 check('冲突放置显示红色波纹', game.fx.length > 0 && game.fx[game.fx.length - 1].kind === 'bad');
 
+var conflictCells0 = game.cells.join('');
+var conflictHints0 = game.hintsUsed;
+var conflictCoins0 = app.progress.coins();
+game._exclude();
+check('冲突盘面拒绝排除且不扣资源',
+  game.cells.join('') === conflictCells0 &&
+  game.hintsUsed === conflictHints0 &&
+  app.progress.coins() === conflictCoins0 &&
+  app.toast.text === copy.toastExcludeConflict,
+  'toast=' + app.toast.text);
+
 var undoBtn = toolOf(G, 'undo');
 var restartBtn = toolOf(G, 'restart');
 var excludeBtn = toolOf(G, 'exclude');
@@ -1016,6 +1051,8 @@ tap(excludeBtn.cx, excludeBtn.cy);
 check('教学关自动排除免费，不扣券/金币',
   app.progress.tickets() === ticketsEx0 && app.progress.coins() === coinsEx0,
   'tickets=' + app.progress.tickets() + ' coins=' + app.progress.coins());
+check('免费排除不写首次付费说明标记',
+  app.progress.excludePaidSeen() === false);
 check('自动排除一次标出全部确定空格',
   excludeMarks.every(function (mi) { return game.cells[mi] === 1; }) &&
   countCells(game, 1) === excludeMarks.length,
@@ -1819,6 +1856,12 @@ console.log('[6b] S5 服务层（每日 / 签到 / 图鉴 / 成就 / 商店）')
 console.log('[6c] S5 存档迁移与清洗');
 check('默认 schema 为 4', Save.defaults().schema === 4);
 check('默认未看过玩法说明', Save.defaults().guideSeen === false);
+check('默认未看过首次付费排除说明',
+  Save.defaults().excludePaidSeen === false &&
+  Save.normalize({ schema: 3 }).excludePaidSeen === false);
+check('首次付费排除标记按布尔清洗',
+  Save.normalize({ schema: 4, excludePaidSeen: true }).excludePaidSeen === true &&
+  Save.normalize({ schema: 4, excludePaidSeen: 'yes' }).excludePaidSeen === false);
 check('玩法说明状态按布尔清洗',
   Save.normalize({ schema: 3, guideSeen: true }).guideSeen === true &&
   Save.normalize({ schema: 3, guideSeen: 'yes' }).guideSeen === false);
@@ -2507,13 +2550,48 @@ var pMarks = gp._excludableCells();
 var pCoins0 = app.progress.coins();
 var pTickets0 = app.progress.tickets();
 var pHints0 = gp.hintsUsed;
+var pCells0 = gp.cells.join('');
 var pExcludeBtn = toolOf(gp.L, 'exclude');
 audioLog.length = 0;
 tap(pExcludeBtn.cx, pExcludeBtn.cy);
-check('付费排除扣 15 金币、不扣提示券',
+frames(app, 1);
+var pConfirmL = app.layout.confirm();
+check('首次付费排除先弹确认，不立即扣费',
+  sceneName(app) === 'confirm' &&
+  app.progress.coins() === pCoins0 &&
+  gp.cells.join('') === pCells0 &&
+  app.progress.excludePaidSeen() === false,
+  'scene=' + sceneName(app) + ' coins=' + app.progress.coins());
+check('首次付费确认说明不用选格 / 不删猫 / 不退金币',
+  app.renderer.ctx.texts.indexOf(copy.excludeConfirmTitle) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.excludeConfirmBody1) !== -1 &&
+  app.renderer.ctx.texts.indexOf(
+    fmt(copy.excludeConfirmBody2, configUI.EXCLUDE_COIN_COST)) !== -1,
+  'texts=' + app.renderer.ctx.texts.slice(-8).join('|'));
+
+tap(pConfirmL.cancel.x + pConfirmL.cancel.w / 2,
+  pConfirmL.cancel.y + pConfirmL.cancel.h / 2);
+frames(app, 1);
+check('取消付费排除不扣费、不打 X、不写标记',
+  sceneName(app) === 'game' &&
+  app.progress.coins() === pCoins0 &&
+  gp.cells.join('') === pCells0 &&
+  app.progress.excludePaidSeen() === false,
+  'scene=' + sceneName(app) + ' coins=' + app.progress.coins());
+
+tap(pExcludeBtn.cx, pExcludeBtn.cy);
+frames(app, 1);
+check('取消后再次点击仍先确认', sceneName(app) === 'confirm');
+pConfirmL = app.layout.confirm();
+tap(pConfirmL.ok.x + pConfirmL.ok.w / 2, pConfirmL.ok.y + pConfirmL.ok.h / 2);
+frames(app, 1);
+check('确认后扣 15 金币、不扣提示券，并写入首次标记',
+  sceneName(app) === 'game' &&
   app.progress.coins() === pCoins0 - configUI.EXCLUDE_COIN_COST &&
-  app.progress.tickets() === pTickets0,
-  'coins=' + app.progress.coins() + ' tickets=' + app.progress.tickets());
+  app.progress.tickets() === pTickets0 &&
+  app.progress.excludePaidSeen() === true &&
+  app.save.data.excludePaidSeen === true,
+  'coins=' + app.progress.coins() + ' seen=' + app.progress.excludePaidSeen());
 check('付费排除文案含金币与格子数',
   pMarks.length > 0 && app.toast.text ===
     fmt(copy.toastExcludeCoin, configUI.EXCLUDE_COIN_COST, pMarks.length),
@@ -2523,8 +2601,19 @@ check('付费排除一次标出全部确定空格',
 check('付费排除计入提示统计', gp.hintsUsed === pHints0 + 1);
 check('付费排除播放专属音效', audioHas('exclude'));
 tap(toolOf(gp.L, 'undo').cx, toolOf(gp.L, 'undo').cy);
-check('撤销付费排除恢复空格',
-  pMarks.every(function (mi) { return gp.cells[mi] === 0; }));
+check('撤销付费排除恢复空格且不退金币',
+  pMarks.every(function (mi) { return gp.cells[mi] === 0; }) &&
+  app.progress.coins() === pCoins0 - configUI.EXCLUDE_COIN_COST,
+  'coins=' + app.progress.coins());
+
+tap(pExcludeBtn.cx, pExcludeBtn.cy);
+check('已确认后再次付费排除不再弹确认', sceneName(app) === 'game');
+check('第二次付费排除直接扣费并再次标 X',
+  app.progress.coins() === pCoins0 - configUI.EXCLUDE_COIN_COST * 2 &&
+  pMarks.every(function (mi) { return gp.cells[mi] === 1; }),
+  'coins=' + app.progress.coins());
+var pHintsAfterTwo = gp.hintsUsed;
+tap(toolOf(gp.L, 'undo').cx, toolOf(gp.L, 'undo').cy);
 
 var pCoinsGuard = app.progress.coins();
 app.progress.coins = function () { return 0; };
@@ -2533,7 +2622,7 @@ gp._exclude();
 delete app.progress.coins;
 check('金币不足时不排除、不扣统计',
   app.progress.coins() === pCoinsGuard && gp.cells.join('') === pCellsBefore &&
-  gp.hintsUsed === pHints0 + 1 && app.toast.text === copy.toastNoExcludeRes,
+  gp.hintsUsed === pHintsAfterTwo && app.toast.text === copy.toastNoExcludeRes,
   'coins=' + app.progress.coins() + ' toast=' + app.toast.text);
 
 gp._restart();
@@ -2544,6 +2633,33 @@ check('没有可排除格子时给出提示且不扣资源',
   gp.hintsUsed === nHints && app.progress.coins() === nCoins &&
   app.toast.text === copy.toastNoExcludeCell,
   'toast=' + app.toast.text);
+
+// 错猫但未冲突：未过滤的推导会把真解格当成空格；排除必须与唯一解取交集
+app.sm.push('game', { levelIndex: 7 });
+frames(app, 1);
+var gs = app.sm.top();
+var gsWrongC = (gs.level.solution[0] + 1) % gs.n;
+var gsSafe = gs.level.solution[0];
+tapCell(app, gs, 0, gsWrongC);
+tapCell(app, gs, 0, gsWrongC);
+var gsUnfiltered = gs._excludableCells();
+check('错猫盘面：原始推导会包含真解格',
+  gs.cells[gsWrongC] === 2 && !hasConflict(gs) &&
+  gsUnfiltered.indexOf(gsSafe) !== -1,
+  'wrongC=' + gsWrongC + ' safe=' + gsSafe +
+  ' marks=' + gsUnfiltered.length);
+gs._exclude();
+var gsMarkedSolution = false;
+for (var gi = 0; gi < gs.cells.length; gi++) {
+  if (gs.cells[gi] !== 1) continue;
+  if (gs.level.solution[Math.floor(gi / gs.n)] === gi % gs.n) gsMarkedSolution = true;
+}
+check('自动排除不会把真解格打成 X',
+  gs.cells[gsSafe] === 0 && !gsMarkedSolution &&
+  countCells(gs, 1) > 0,
+  'safeCell=' + gs.cells[gsSafe] + ' marks=' + countCells(gs, 1));
+app.sm.pop();
+frames(app, 1);
 
 app.sm.pop();
 frames(app, 1);
@@ -2558,6 +2674,22 @@ var SG = small.game(7);
 check('小屏棋盘不越界', SG.board.y + SG.board.size <= SG.band.y + 0.5,
   'bottom=' + (SG.board.y + SG.board.size).toFixed(1) + ' band=' + SG.band.y.toFixed(1));
 check('小屏缩放被限制在 0.9~1.15', small.s >= 0.9 && small.s <= 1.15, 's=' + small.s);
+var sConfirm = small.confirm();
+var sBodyFont = Math.max(10, Math.round(15 * small.s));
+var sConfirmBody2 = fmt(copy.excludeConfirmBody2, configUI.EXCLUDE_COIN_COST);
+check('小屏排除确认两行文案放得下',
+  copy.excludeConfirmBody1.length * sBodyFont <= sConfirm.body.w + 1 &&
+  sConfirmBody2.length * sBodyFont <= sConfirm.body.w + 1,
+  'bodyW=' + sConfirm.body.w.toFixed(1) +
+  ' l1=' + (copy.excludeConfirmBody1.length * sBodyFont) +
+  ' l2=' + (sConfirmBody2.length * sBodyFont));
+var sGuide = small.guide();
+var sGuideFont = Math.max(10, Math.round(12 * small.s));
+var sGuideLineBottom = sGuide.tip.y + 44 * small.s + 3 * 21 * small.s + sGuideFont;
+check('小屏玩法说明第 3 页四条说明不溢出',
+  sGuideLineBottom <= sGuide.tip.y + sGuide.tip.h + 0.5,
+  'bottom=' + sGuideLineBottom.toFixed(1) +
+  ' cardBottom=' + (sGuide.tip.y + sGuide.tip.h).toFixed(1));
 check('小屏图例不溢出', small.game(9).legend.item >= 14, 'item=' + small.game(9).legend.item.toFixed(1));
 check('小屏对局纵向层级不重叠',
   SG.hud.y + SG.hud.h <= SG.legend.y &&

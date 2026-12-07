@@ -1167,7 +1167,8 @@ GameScene.prototype._hint = function () {
 
 /**
  * 当前盘面上由“已有猫”直接排除的空格：
- * 同行/列/区已有猫，或与猫八邻域相邻。只按规则推导，不读关卡答案。
+ * 同行/列/区已有猫，或与猫八邻域相邻。本函数只按规则推导；
+ * 最终标记由 _exclude() 与唯一解取交集，防止错猫把真解格标成 X。
  */
 GameScene.prototype._excludableCells = function () {
   var n = this.n;
@@ -1204,30 +1205,62 @@ GameScene.prototype._excludableCells = function () {
   return out;
 };
 
-/**
- * 第二提示：自动排除。把当前能确定是空格的格子一次性打叉，
- * 整组写入撤销栈；前 10 关教学免费，其余按 EXCLUDE_COIN_COST 扣金币。
- */
-GameScene.prototype._exclude = function () {
-  if (this.solvedFlag) return;
-  this.idleT = 0;
-  this.hintGlowT = 0;
+GameScene.prototype._hasConflict = function () {
+  for (var k in this.conflict) {
+    if (this.conflict.hasOwnProperty(k)) return true;
+  }
+  return false;
+};
 
-  var marks = this._excludableCells();
-  if (!marks.length) {
-    this.app.audio.play('tap');
+/**
+ * 排除只补 X，不能把唯一解格当成空格。
+ * 当前猫都正确时与 _excludableCells() 结果一致；有错猫时宁可少标。
+ */
+GameScene.prototype._safeExcludeMarks = function (marks) {
+  var solution = this.level.solution;
+  if (!solution) return marks;
+  var out = [];
+  for (var i = 0; i < marks.length; i++) {
+    var idx = marks[i];
+    var r = Math.floor(idx / this.n);
+    var c = idx % this.n;
+    if (solution[r] === c) continue;
+    out.push(idx);
+  }
+  return out;
+};
+
+/** 首次付费排除先解释“不用选格、会扣金币、撤销不退” */
+GameScene.prototype._showExcludeConfirm = function (marks) {
+  var scene = this;
+  var cost = config.EXCLUDE_COIN_COST;
+  this.app.sm.push('confirm', {
+    title: copy.excludeConfirmTitle,
+    body1: copy.excludeConfirmBody1,
+    body2: format(copy.excludeConfirmBody2, cost),
+    cancelText: copy.excludeConfirmCancel,
+    okText: copy.excludeConfirmOk,
+    onOk: function () {
+      scene._applyExclude(marks, false);
+    }
+  });
+};
+
+GameScene.prototype._applyExclude = function (marks, free) {
+  if (this.solvedFlag) return;
+  if (!marks || !marks.length) {
     this.app.toast.show(copy.toastNoExcludeCell);
     return;
   }
 
-  var free = this._freeHint();
+  var cost = config.EXCLUDE_COIN_COST;
   if (!free) {
-    if (this.app.progress.coins() < config.EXCLUDE_COIN_COST) {
-      this.app.audio.play('tap');
+    if (this.app.progress.coins() < cost) {
       this.app.toast.show(copy.toastNoExcludeRes);
       return;
     }
-    this.app.progress.spendCoins(config.EXCLUDE_COIN_COST);
+    this.app.progress.spendCoins(cost);
+    this.app.progress.markExcludePaidSeen();
   }
 
   this.hintsUsed++;
@@ -1245,7 +1278,47 @@ GameScene.prototype._exclude = function () {
 
   this.app.toast.show(free ?
     format(copy.toastExcludeFree, marks.length) :
-    format(copy.toastExcludeCoin, config.EXCLUDE_COIN_COST, marks.length));
+    format(copy.toastExcludeCoin, cost, marks.length));
+};
+
+/**
+ * 第二提示：自动排除。把当前能确定是空格的格子一次性打叉，
+ * 整组写入撤销栈；前 10 关教学免费，其余按 EXCLUDE_COIN_COST 扣金币。
+ * 冲突盘面拒绝；付费前先用唯一解过滤，避免把真解格标成 X。
+ */
+GameScene.prototype._exclude = function () {
+  if (this.solvedFlag) return;
+  this.idleT = 0;
+  this.hintGlowT = 0;
+
+  // 冲突时任何“确定空格”的推导前提都不成立，先让玩家修正盘面
+  if (this._hasConflict()) {
+    this.app.audio.play('tap');
+    this.app.toast.show(copy.toastExcludeConflict);
+    return;
+  }
+
+  var marks = this._safeExcludeMarks(this._excludableCells());
+  if (!marks.length) {
+    this.app.audio.play('tap');
+    this.app.toast.show(copy.toastNoExcludeCell);
+    return;
+  }
+
+  var free = this._freeHint();
+  if (!free) {
+    if (this.app.progress.coins() < config.EXCLUDE_COIN_COST) {
+      this.app.audio.play('tap');
+      this.app.toast.show(copy.toastNoExcludeRes);
+      return;
+    }
+    if (!this.app.progress.excludePaidSeen()) {
+      this._showExcludeConfirm(marks);
+      return;
+    }
+  }
+
+  this._applyExclude(marks, free);
 };
 
 /* ---------------- 结算 ---------------- */

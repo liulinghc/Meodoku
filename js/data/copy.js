@@ -57,10 +57,8 @@ module.exports = {
   guideTap2: '再点：放一只猫',
   guideTap3: '再点：清空这一格',
   guideEmptyMark: '空',
-  guideTipTitle: '卡住了？',
-  guideTipLine1: '底部工具：撤销 / 重开 / 排除 / 提示。',
-  guideTipLine2: '排除标出确定空格，提示直接放一只正确的猫。',
-  guideGuardTitle: '新手保护',
+  guideGuardTitle: '工具与保护',
+  guideExcludeLine: '排除不用选格，自动标确定空格，不删猫。',
   guideGuardLine1: '前 5 关不会失败，放心试。',
   guideGuardLine2: '前 10 关提示免费，不花券和金币。',
   guideGuardLine3: '带小锁的猫是题目放好的，不能移动。',
@@ -140,10 +138,11 @@ module.exports = {
   toastHintFree: '教学提示 · 已放下一只猫',
   toastNoHintRes: '提示券不足，金币也不够',
   toastNoHintCell: '先处理盘面冲突，再用提示',
-  toastExcludeFree: '教学排除 · 已标出 %d 个确定空格',
-  toastExcludeCoin: '金币 -%d · 已标出 %d 个确定空格',
+  toastExcludeFree: '自动排除 · 已标出 %d 个确定空格',
+  toastExcludeCoin: '金币 -%d · 自动标出 %d 个确定空格',
   toastNoExcludeRes: '金币不足，无法使用排除',
   toastNoExcludeCell: '暂时没有可以排除的格子',
+  toastExcludeConflict: '先处理盘面冲突，再用排除',
   toastGivenLocked: '带小锁的猫不能移动',
   toastMistakeSafe: '没关系，前 5 关不会失败，改一改继续',
   toastIdleHint: '卡住了？可以点下面的「提示」',
@@ -369,6 +368,13 @@ module.exports = {
       body: '如对本政策有疑问，可通过微信小游戏菜单中的「反馈与投诉」入口提交。'
     }
   ],
+
+  // 首次付费排除确认
+  excludeConfirmTitle: '要自动排除空格吗？',
+  excludeConfirmBody1: '不用选格，只标确定空格，不删猫。',
+  excludeConfirmBody2: '本次 %d 金币；撤销不退金币。',
+  excludeConfirmCancel: '取消',
+  excludeConfirmOk: '确认排除',
 
   // 每日挑战退出确认
   dailyExitTitle: '先回去吗？',

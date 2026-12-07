@@ -1036,26 +1036,33 @@ function iconBulb(r, cx, cy, size, color) {
   ctx.stroke();
 }
 
-/** 排除：四格棋盘，其中一格打叉 */
+/** 排除：四格棋盘，两格打叉，表示一次批量标空 */
 function iconExclude(r, cx, cy, size, color) {
   var ctx = r.ctx;
-  var u = size * 0.5;
-  var d = u * 0.72;
+  var d = size * 0.66;
+  var half = d / 2;
   var lw = Math.max(1.4, size * 0.07);
-  r.strokeRoundRect(cx - d / 2, cy - d / 2, d, d, u * 0.16, color, lw);
-  r.line(cx, cy - d / 2, cx, cy + d / 2, color, lw);
-  r.line(cx - d / 2, cy, cx + d / 2, cy, color, lw);
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.6, size * 0.085);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx + d * 0.12, cy + d * 0.12);
-  ctx.lineTo(cx + d * 0.36, cy + d * 0.36);
-  ctx.moveTo(cx + d * 0.36, cy + d * 0.12);
-  ctx.lineTo(cx + d * 0.12, cy + d * 0.36);
-  ctx.stroke();
-  ctx.restore();
+  r.strokeRoundRect(cx - half, cy - half, d, d, size * 0.08, color, lw);
+  r.line(cx, cy - half, cx, cy + half, color, lw);
+  r.line(cx - half, cy, cx + half, cy, color, lw);
+
+  var arm = d * 0.16;
+  var xw = Math.max(1.6, size * 0.075);
+  function miniX(x0, y0) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = xw;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0 - arm, y0 - arm);
+    ctx.lineTo(x0 + arm, y0 + arm);
+    ctx.moveTo(x0 + arm, y0 - arm);
+    ctx.lineTo(x0 - arm, y0 + arm);
+    ctx.stroke();
+    ctx.restore();
+  }
+  miniX(cx - d * 0.25, cy - d * 0.25);
+  miniX(cx + d * 0.25, cy + d * 0.25);
 }
 
 /** 音效：小喇叭 + 两道柔和声波 */

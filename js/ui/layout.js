@@ -262,7 +262,7 @@ Layout.prototype.guide = function () {
     dividerY: y + 56 * s,
     goal: { x: contentX, y: y + 78 * s, w: contentW, h: 110 * s },
     tap: { x: contentX, y: y + 72 * s, w: contentW, h: 160 * s, rows: rows },
-    tip: { x: contentX, y: y + 82 * s, w: contentW, h: 118 * s },
+    tip: { x: contentX, y: y + 82 * s, w: contentW, h: 128 * s },
     dots: dots,
     cta: { x: contentX, y: ctaY, w: contentW, h: ctaH }
   };

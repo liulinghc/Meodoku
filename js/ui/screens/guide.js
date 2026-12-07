@@ -5,7 +5,7 @@
  * 规则分 3 页展示，不再一次性铺满：
  *   1. 目标（每行每列每区各 1 只，猫不相邻）
  *   2. 操作（单击打叉 → 再点放猫 → 再点清空）
- *   3. 工具与新手保护（撤销/重开/提示、免费提示、带锁的预放猫）
+ *   3. 工具与新手保护（排除/免费提示、带锁的预放猫）
  */
 var draw = require('../draw');
 var copy = require('../../data/copy');
@@ -152,7 +152,12 @@ GuideScene.prototype._renderGuard = function (r, L) {
     weight: '700',
     color: th.color.text
   });
-  var lines = [copy.guideGuardLine1, copy.guideGuardLine2, copy.guideGuardLine3];
+  var lines = [
+    copy.guideExcludeLine,
+    copy.guideGuardLine1,
+    copy.guideGuardLine2,
+    copy.guideGuardLine3
+  ];
   for (var i = 0; i < lines.length; i++) {
     r.text(lines[i], t.x + 14 * s, t.y + 44 * s + i * 21 * s, {
       size: th.font.guideNote,
