@@ -1145,6 +1145,34 @@ function iconLock(r, cx, cy, size, color) {
   ctx.stroke();
 }
 
+/** 隐私：盾牌 + 对勾 */
+function iconShield(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var w = size * 0.42;
+  var h = size * 0.50;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.5, size * 0.08);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - h * 0.55);
+  ctx.quadraticCurveTo(cx + w * 0.38, cy - h * 0.40, cx + w * 0.50, cy - h * 0.34);
+  ctx.lineTo(cx + w * 0.50, cy + h * 0.02);
+  ctx.quadraticCurveTo(cx + w * 0.48, cy + h * 0.30, cx, cy + h * 0.55);
+  ctx.quadraticCurveTo(cx - w * 0.48, cy + h * 0.30, cx - w * 0.50, cy + h * 0.02);
+  ctx.lineTo(cx - w * 0.50, cy - h * 0.34);
+  ctx.quadraticCurveTo(cx - w * 0.38, cy - h * 0.40, cx, cy - h * 0.55);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.18, cy);
+  ctx.lineTo(cx - w * 0.04, cy + h * 0.15);
+  ctx.lineTo(cx + w * 0.22, cy - h * 0.14);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function iconCheck(r, cx, cy, size, color) {
   var ctx = r.ctx;
   ctx.strokeStyle = color;
@@ -1178,6 +1206,48 @@ function iconCalendar(r, cx, cy, size, color) {
   ctx.stroke();
   r.circle(cx - w * 0.18, y + h * 0.62, size * 0.045, color);
   r.circle(cx + w * 0.18, y + h * 0.62, size * 0.045, color);
+}
+
+/** 签到入口：日历页 + 橙色对勾印章 */
+function iconCheckin(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var w = size * 0.52;
+  var h = size * 0.46;
+  var x = cx - w / 2;
+  var y = cy - h / 2 + size * 0.03;
+  var lw = Math.max(1.5, size * 0.08);
+
+  r.strokeRoundRect(x, y, w, h, size * 0.11, color, lw);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + lw * 0.3, y + h * 0.32);
+  ctx.lineTo(x + w - lw * 0.3, y + h * 0.32);
+  ctx.moveTo(x + w * 0.30, y - size * 0.055);
+  ctx.lineTo(x + w * 0.30, y + size * 0.035);
+  ctx.moveTo(x + w * 0.70, y - size * 0.055);
+  ctx.lineTo(x + w * 0.70, y + size * 0.035);
+  ctx.stroke();
+  ctx.restore();
+
+  // 右下角小印章：橙色圆底 + 白色对勾，成为签到的识别点
+  var sr = size * 0.14;
+  var sx = x + w * 0.70;
+  var sy = y + h * 0.70;
+  r.circle(sx, sy, sr, themeBase.color.cta);
+  ctx.save();
+  ctx.strokeStyle = themeBase.color.textOnColor;
+  ctx.lineWidth = Math.max(1.3, size * 0.075);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(sx - sr * 0.48, sy + sr * 0.03);
+  ctx.lineTo(sx - sr * 0.12, sy + sr * 0.33);
+  ctx.lineTo(sx + sr * 0.50, sy - sr * 0.30);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function iconClock(r, cx, cy, size, color) {
@@ -1350,6 +1420,7 @@ module.exports = {
   iconMotion: iconMotion,
   iconLeftHand: iconLeftHand,
   iconCalendar: iconCalendar,
+  iconCheckin: iconCheckin,
   iconClock: iconClock,
   iconTicket: iconTicket,
   iconFlame: iconFlame,
@@ -1358,6 +1429,7 @@ module.exports = {
   iconPaw: iconPaw,
   iconCoin: iconCoin,
   iconLock: iconLock,
+  iconShield: iconShield,
   iconCheck: iconCheck,
   ruleIcon: ruleIcon,
   waveBand: waveBand

@@ -487,14 +487,15 @@ check('首页顶部按钮不与胶囊重叠',
   circleTop(capHome.gear) >= capBottom &&
   circleTop(capHome.help) >= capBottom &&
   circleTop(capHome.checkin) >= capBottom);
-check('首页顶部显示齿轮设置入口', !!capHome.gear &&
-  capHome.gear.cx - capHome.gear.r >= capHome.margin - 0.5);
-check('首页设置/帮助/签到三枚圆钮自左向右排列',
-  capHome.gear.cx < capHome.help.cx &&
-  capHome.help.cx < capHome.checkin.cx &&
-  capHome.checkin.cx + capHome.checkin.r <= app.env.width - capHome.margin + 0.5,
-  'gear=' + (capHome.gear && capHome.gear.cx.toFixed(1)) +
-  ' help=' + capHome.help.cx.toFixed(1) + ' checkin=' + capHome.checkin.cx.toFixed(1));
+check('首页设置入口排在三枚圆钮最右侧', !!capHome.gear &&
+  capHome.gear.cx + capHome.gear.r <= app.env.width - capHome.margin + 0.5);
+check('首页签到/帮助/设置三枚圆钮自左向右排列',
+  capHome.checkin.cx < capHome.help.cx &&
+  capHome.help.cx < capHome.gear.cx &&
+  capHome.checkin.cx - capHome.checkin.r >= capHome.margin - 0.5,
+  'checkin=' + capHome.checkin.cx.toFixed(1) +
+  ' help=' + capHome.help.cx.toFixed(1) +
+  ' gear=' + (capHome.gear && capHome.gear.cx.toFixed(1)));
 var capPage = app.layout.page();
 check('子页面页头位于胶囊下方',
   capPage.topBar.y >= capBottom &&
@@ -518,6 +519,19 @@ var drawMod = require('../js/ui/draw');
 var themeBase = require('../js/data/theme').base;
 var homeFx = app.layout.home();
 check('共享圆形图标按钮已导出', typeof drawMod.iconCircle === 'function');
+check('签到入口与隐私盾牌图标已导出',
+  typeof drawMod.iconCheckin === 'function' &&
+  typeof drawMod.iconShield === 'function');
+var iconCtx = new FakeCtx();
+var iconR = {
+  ctx: iconCtx,
+  strokeRoundRect: function () { iconCtx.ops++; },
+  circle: function () { iconCtx.ops++; }
+};
+drawMod.iconCheckin(iconR, 20, 20, 20, '#6E4A42');
+drawMod.iconShield(iconR, 20, 20, 16, '#5FAF7C');
+check('签到与隐私图标可独立绘制', iconCtx.ops > 10,
+  'ops=' + iconCtx.ops);
 check('圆润中文字体栈已启用', /PingFang SC/.test(app.renderer.ctx.font || ''),
   'font=' + app.renderer.ctx.font);
 check('子页面标题字号大于正文、小于首页标题',
@@ -2319,8 +2333,14 @@ check('设置页开关全部位于卡片内且不与文字重叠',
       row.y + row.h <= SET7.card.y + SET7.card.h + 0.5 &&
       row.toggle.x > row.labelX;
   }));
-check('设置页帮助/关于/页脚依次排开且不越界',
-  SET7.help.y + SET7.help.h <= SET7.about.y &&
+check('设置页玩法说明卡加高后两行文案仍在卡内',
+  SET7.help.h >= 60 && SET7.help.subY + 5 < SET7.help.y + SET7.help.h &&
+  SET7.help.labelY > SET7.help.y + 8,
+  'h=' + SET7.help.h.toFixed(1) + ' label=' + SET7.help.labelY.toFixed(1) +
+  ' sub=' + SET7.help.subY.toFixed(1));
+check('设置页玩法说明/隐私政策/关于/页脚依次排开且不越界',
+  SET7.help.y + SET7.help.h <= SET7.privacy.y &&
+  SET7.privacy.y + SET7.privacy.h <= SET7.about.y &&
   SET7.about.y + SET7.about.h <= SET7.footerY + 0.5 &&
   SET7.footerY <= app.env.height - app.env.safeBottom + 0.5,
   'footer=' + SET7.footerY.toFixed(1));
@@ -2352,6 +2372,35 @@ tap(GSET.close.cx, GSET.close.cy);
 frames(app, 1);
 check('玩法说明关闭回设置页且仍静音',
   sceneName(app) === 'settings' && audioLog.length === 0);
+
+tap(SET7.privacy.x + 8, SET7.privacy.y + SET7.privacy.h / 2);
+frames(app, 1);
+check('设置页隐私政策入口打开隐私页', sceneName(app) === 'privacy');
+checkNoBadText('隐私政策页');
+var PRIV = app.layout.privacy();
+var privScene = app.sm.top();
+check('隐私政策页卡片与内容区在屏内',
+  PRIV.card.x >= 0 && PRIV.card.x + PRIV.card.w <= app.env.width + 0.5 &&
+  PRIV.card.y >= PRIV.topBar.y + PRIV.topBar.h &&
+  PRIV.card.y + PRIV.card.h <= app.env.height - app.env.safeBottom + 0.5 &&
+  PRIV.view.w > 0 && PRIV.view.h > 0,
+  'card=' + JSON.stringify(PRIV.card));
+check('隐私政策页展示更新日期与章节标题',
+  app.renderer.ctx.texts.indexOf(copy.privacyUpdated) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.privacySections[0].title) !== -1);
+check('隐私政策内容超过视口并可滚动阅读',
+  privScene.contentH > PRIV.view.h && privScene.maxScroll > 0,
+  'content=' + privScene.contentH.toFixed(1) +
+  ' view=' + PRIV.view.h.toFixed(1) +
+  ' max=' + privScene.maxScroll.toFixed(1));
+privScene.onTouchStart(PRIV.view.x + 10, PRIV.view.y + 80);
+privScene.onTouchMove(PRIV.view.x + 10, PRIV.view.y + 20, 0, -60);
+check('隐私政策页上滑后滚动位置增加', privScene.scroll > 0,
+  'scroll=' + privScene.scroll.toFixed(1));
+privScene.onTouchEnd(PRIV.view.x + 10, PRIV.view.y + 20, false);
+tap(PRIV.back.cx, PRIV.back.cy);
+frames(app, 1);
+check('隐私政策返回设置页', sceneName(app) === 'settings');
 audioLog.length = 0;
 app.audio.lastAt = {}; // 清掉节流时间戳，模拟用户间隔后再次点击
 tapToggle(soundRow);
@@ -2701,11 +2750,23 @@ check('小屏设置页开关与卡片在屏内',
     return row.toggle.x + row.toggle.w <= SSET.card.x + SSET.card.w + 0.5 &&
       row.y + row.h <= SSET.card.y + SSET.card.h + 0.5;
   }));
-check('小屏设置页帮助与关于卡不越界',
-  SSET.help.y + SSET.help.h <= SSET.about.y &&
+check('小屏设置页帮助/隐私/关于卡依次排开且不越界',
+  SSET.help.y + SSET.help.h <= SSET.privacy.y &&
+  SSET.privacy.y + SSET.privacy.h <= SSET.about.y &&
   SSET.about.y + SSET.about.h <= 568 + 0.5 &&
   SSET.footerY <= 568 + 0.5,
   'footer=' + SSET.footerY.toFixed(1));
+
+var SPRIV = small.privacy();
+check('小屏隐私政策卡片与滚动条在屏内',
+  SPRIV.card.x >= 0 &&
+  SPRIV.card.x + SPRIV.card.w <= 320 + 0.5 &&
+  SPRIV.card.y >= SPRIV.topBar.y + SPRIV.topBar.h &&
+  SPRIV.card.y + SPRIV.card.h <= 568 + 0.5 &&
+  SPRIV.view.w > 0 && SPRIV.view.h > 0 &&
+  SPRIV.scroll.x >= SPRIV.card.x &&
+  SPRIV.scroll.x + SPRIV.scroll.w <= SPRIV.card.x + SPRIV.card.w + 0.5,
+  'card=' + JSON.stringify(SPRIV.card));
 
 var SCONF = small.confirm();
 check('小屏确认弹窗在屏内且按钮不重叠',

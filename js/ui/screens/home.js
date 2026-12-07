@@ -160,9 +160,9 @@ HomeScene.prototype._renderTop = function (r) {
     align: 'center'
   });
 
-  // 签到
+  // 签到：日历 + 橙色对勾印章（入口顺序为签到 → 帮助 → 设置）
   draw.iconCircle(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.card,
-    draw.iconCalendar, 19 * s, th.color.text);
+    draw.iconCheckin, 20 * s, th.color.text);
   if (!this.app.signin.claimedToday() && !this.app.daily.guarded()) {
     var dr = 5 * s;
     r.circle(L.checkin.cx + L.checkin.r * 0.72, L.checkin.cy - L.checkin.r * 0.72, dr, th.color.dot);

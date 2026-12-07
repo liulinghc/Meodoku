@@ -190,9 +190,10 @@ Layout.prototype.home = function () {
     margin: margin,
     topBar: { y: topY, h: topH },
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
-    gear: { cx: w - margin - 106 * s, cy: topY + 16 * s, r: 18 * s },
+    // 从左到右：签到 → 帮助 → 设置；设置固定在最右侧。
+    checkin: { cx: w - margin - 106 * s, cy: topY + 16 * s, r: 18 * s },
     help: { cx: w - margin - 62 * s, cy: topY + 16 * s, r: 18 * s },
-    checkin: { cx: w - margin - 18 * s, cy: topY + 16 * s, r: 18 * s },
+    gear: { cx: w - margin - 18 * s, cy: topY + 16 * s, r: 18 * s },
     titleY: titleY,
     kicker: { x: w / 2 - 60 * s, y: pillY, w: 120 * s, h: pillH },
     cat: { cx: w / 2, cy: catCY, size: catSize },
@@ -333,10 +334,25 @@ Layout.prototype.settings = function () {
     });
   }
 
+  // 玩法说明卡需要容纳标题与说明两行；52 高在部分安卓字体下会贴边，
+  // 提高到 64 并让两行作为一个整体垂直居中。
   var helpY = card.y + card.h + 10 * s;
-  var helpH = 52 * s;
-  var aboutY = helpY + helpH + 10 * s;
-  var aboutH = 76 * s;
+  var helpH = 64 * s;
+  var privacyY = helpY + helpH + 10 * s;
+  var privacyH = 58 * s;
+  var aboutY = privacyY + privacyH + 10 * s;
+  var aboutH = 78 * s;
+
+  function linkCard(y, h) {
+    return {
+      x: margin, y: y, w: cardW, h: h,
+      icon: { cx: margin + pad + 17 * s, cy: y + h / 2, r: 17 * s },
+      labelX: margin + pad + 44 * s,
+      labelY: y + h / 2 - 9 * s,
+      subY: y + h / 2 + 11 * s,
+      chevron: { cx: margin + cardW - pad - 8 * s, cy: y + h / 2 }
+    };
+  }
 
   return {
     s: s,
@@ -348,13 +364,8 @@ Layout.prototype.settings = function () {
     pad: pad,
     headerY: card.y + pad + 16 * s,
     rows: rows,
-    help: {
-      x: margin, y: helpY, w: cardW, h: helpH,
-      icon: { cx: margin + pad + 17 * s, cy: helpY + helpH / 2, r: 17 * s },
-      labelX: margin + pad + 44 * s,
-      labelY: helpY + helpH / 2,
-      chevron: { cx: margin + cardW - pad - 8 * s, cy: helpY + helpH / 2 }
-    },
+    help: linkCard(helpY, helpH),
+    privacy: linkCard(privacyY, privacyH),
     about: {
       x: margin, y: aboutY, w: cardW, h: aboutH,
       titleY: aboutY + 24 * s,
@@ -362,6 +373,54 @@ Layout.prototype.settings = function () {
       line2Y: aboutY + 65 * s
     },
     footerY: Math.min(h - this.safeBottom - 16 * s, aboutY + aboutH + 30 * s)
+  };
+};
+
+/* ---------------- 隐私政策 ---------------- */
+
+Layout.prototype.privacy = function () {
+  var p = this.page();
+  var s = p.s;
+  var card = {
+    x: p.margin,
+    y: p.contentY,
+    w: p.w - 2 * p.margin,
+    h: p.bottom - p.contentY
+  };
+  var pad = 18 * s;
+  var barW = 3 * s;
+  var barGap = 8 * s;
+  var view = {
+    x: card.x + pad,
+    y: card.y + pad,
+    w: card.w - pad * 2 - barW - barGap,
+    h: card.h - pad * 2
+  };
+
+  return {
+    s: s,
+    w: p.w,
+    h: p.h,
+    margin: p.margin,
+    topBar: p.topBar,
+    back: p.back,
+    titleY: p.topBar.y + p.topBar.h / 2,
+    card: card,
+    view: view,
+    text: {
+      x: view.x,
+      w: view.w,
+      lineH: 20 * s,
+      sectionGap: 16 * s,
+      titleGap: 4 * s,
+      endPad: 14 * s
+    },
+    scroll: {
+      x: card.x + card.w - pad - barW,
+      y: view.y,
+      w: barW,
+      h: view.h
+    }
   };
 };
 

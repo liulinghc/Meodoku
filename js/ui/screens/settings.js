@@ -1,5 +1,5 @@
 /**
- * 设置页：音效、降低动效、左手工具栏、玩法说明与关于。
+ * 设置页：音效、降低动效、左手工具栏、玩法说明、隐私政策与关于。
  * 每个开关都写存档并立即生效，不保留悬空设置项。
  */
 var draw = require('../draw');
@@ -35,6 +35,7 @@ SettingsScene.prototype.render = function (r) {
   this._renderTop(r);
   this._renderPrefs(r);
   this._renderHelp(r);
+  this._renderPrivacy(r);
   this._renderAbout(r);
 };
 
@@ -97,30 +98,43 @@ SettingsScene.prototype._renderPrefs = function (r) {
   }
 };
 
-SettingsScene.prototype._renderHelp = function (r) {
+SettingsScene.prototype._renderLink = function (r, item, tint, icon, iconColor, label, sub) {
   var th = this.app.theme;
   var s = this.app.layout.s;
-  var L = this.L;
-  var h = L.help;
+  var maxW = item.chevron.cx - item.labelX - 14 * s;
 
-  uiKit.card(r, h, th);
-  uiKit.iconTray(r, h.icon.cx, h.icon.cy, h.icon.r,
-    th.color.band, draw.iconBulb, 16 * s, th.color.bandDeep);
-  r.text(copy.settingsHelp, h.labelX, h.labelY, {
+  uiKit.card(r, item, th);
+  uiKit.iconTray(r, item.icon.cx, item.icon.cy, item.icon.r,
+    tint, icon, 16 * s, iconColor);
+  r.text(label, item.labelX, item.labelY, {
     size: th.font.body,
     weight: '700',
-    color: th.color.text
+    color: th.color.text,
+    maxWidth: maxW
   });
-  r.text(copy.settingsHelpSub, h.labelX, h.labelY + 18 * s, {
+  r.text(sub, item.labelX, item.subY, {
     size: th.font.small,
-    color: th.color.textSoft
+    color: th.color.textSoft,
+    maxWidth: maxW
   });
-  r.text('›', h.chevron.cx, h.chevron.cy, {
+  r.text('›', item.chevron.cx, item.chevron.cy, {
     size: 22 * s,
     weight: '700',
     color: th.color.textSoft,
     align: 'center'
   });
+};
+
+SettingsScene.prototype._renderHelp = function (r) {
+  var th = this.app.theme;
+  this._renderLink(r, this.L.help, th.color.band, draw.iconBulb,
+    th.color.bandDeep, copy.settingsHelp, copy.settingsHelpSub);
+};
+
+SettingsScene.prototype._renderPrivacy = function (r) {
+  var th = this.app.theme;
+  this._renderLink(r, this.L.privacy, th.color.success, draw.iconShield,
+    th.color.success, copy.settingsPrivacy, copy.settingsPrivacySub);
 };
 
 SettingsScene.prototype._renderAbout = function (r) {
@@ -176,6 +190,10 @@ SettingsScene.prototype.onTouchEnd = function (x, y, isTap) {
 
   if (hit.inRect(x, y, L.help)) {
     app.sm.push('guide');
+    return;
+  }
+  if (hit.inRect(x, y, L.privacy)) {
+    app.sm.push('privacy');
   }
 };
 

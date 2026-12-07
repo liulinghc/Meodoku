@@ -39,6 +39,7 @@ var AlbumScene = require('./ui/screens/album');
 var AchievementsScene = require('./ui/screens/achievements');
 var ShopScene = require('./ui/screens/shop');
 var SettingsScene = require('./ui/screens/settings');
+var PrivacyScene = require('./ui/screens/privacy');
 var ConfirmScene = require('./ui/screens/confirm');
 
 function App() {
@@ -90,6 +91,7 @@ App.prototype._register = function () {
   this.sm.register('achievements', function (app) { return new AchievementsScene(app); });
   this.sm.register('shop', function (app) { return new ShopScene(app); });
   this.sm.register('settings', function (app) { return new SettingsScene(app); });
+  this.sm.register('privacy', function (app) { return new PrivacyScene(app); });
   this.sm.register('confirm', function (app) { return new ConfirmScene(app); });
 };
 
