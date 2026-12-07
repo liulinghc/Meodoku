@@ -467,7 +467,7 @@ GameScene.prototype._renderBoard = function (r) {
         if (xk < 0) xk = 0;
         if (xk > 1) xk = 1;
       }
-      draw.xMarkPartial(r, cx, cy, rc.size * 1.24, draw.xColorFor(color), xk);
+      draw.xMarkTilePartial(r, cx, cy, rc.size * 1.24, xk);
     } else {
       // 落猫格浅绿内衬，让猫从色块上“坐”出来
       var inset = rc.size * 0.055;

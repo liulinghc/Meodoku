@@ -189,7 +189,7 @@ tools/                  Node 侧工具（不打包）
   batch-test.js         1000 关批量生成/验证统计
   gen-mini.js           旧命令兼容入口（转发 gen-pack）
   gen-audio.js          生成 9 个短音效 WAV（--check 复验时长/采样率/大小）
-  smoke-test.js         Node 冒烟测试（模拟 wx + Canvas 桩，520 项）
+  smoke-test.js         Node 冒烟测试（模拟 wx + Canvas 桩，521 项）
   build-preview.js      浏览器预览构建 → preview/（不打包）
 ```
 
@@ -421,10 +421,11 @@ open "preview/index.html?scene=privacy"                      # 隐私政策
   无空格/金币不足只提示、不扣费。
 - 每日退出确认：每日挑战 `moves > 0` 时点返回弹出通用确认卡（下层压暗），
   取消留在对局，确认保存 `daily.pending` 并返回每日页；零步数直接返回。
-- `node tools/smoke-test.js`：520 项全绿（新增设置开关即时生效、音效开关与试听、
+- `node tools/smoke-test.js`：521 项全绿（新增设置开关即时生效、音效开关与试听、
   静音时说明弹窗、排除语义/扣费/整组撤销/空盘与金币不足、每日退出确认、
   左手工具栏镜像、降低动效、四工具命中与小屏布局；玩法说明卡高度/双行基线、
-  隐私政策打开/折行/超长滚动/拖动/返回、签到图标与首页圆钮顺序）。
+  隐私政策打开/折行/超长滚动/拖动/返回、签到图标与首页圆钮顺序、
+  棋盘 X 白色主笔与暖棕细描边）。
 - `node tools/gen-audio.js --check`：9 个文件、209.7KB；`gen-easy.js --check`、
   `gen-pack.js --check`、`gen-daily.js --check` 与 1000 关批量验证全部通过。
 - 视觉验收：设置页（玩法说明 64px 双行卡 + 隐私政策入口）、隐私政策长文与

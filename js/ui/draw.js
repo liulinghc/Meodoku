@@ -19,7 +19,7 @@ function luminance(hex) {
   return (c.r * 0.299 + c.g * 0.587 + c.b * 0.114) / 255;
 }
 
-/** 浅色区域用深棕 X，深色区域用白 X */
+/** 浅色底色配深棕图标，深色底色配白色图标（图例对勾/操作示例文字） */
 function xColorFor(hex) {
   return luminance(hex) > 0.62 ? themeBase.color.xDark : themeBase.color.xLight;
 }
@@ -845,6 +845,38 @@ function catFace(r, cx, cy, size, cat, opts) {
 
 /* ---------------- X 标记 ---------------- */
 
+/** X 的几何与两笔进度，供通用 X 与棋盘 X 共用 */
+function xShape(size, progress) {
+  var p = progress == null ? 1 : Math.max(0, Math.min(1, progress));
+  return {
+    half: size * 0.26,
+    p1: Math.min(1, p * 2),
+    p2: Math.max(0, p * 2 - 1),
+    lw: Math.max(2, size * 0.17)
+  };
+}
+
+function strokeX(ctx, cx, cy, g, dx, dy, stroke, width, alphaValue) {
+  if (!g.p1 && !g.p2) return;
+  ctx.save();
+  ctx.globalAlpha = alphaValue;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  if (g.p1 > 0) {
+    ctx.moveTo(cx - g.half + dx, cy - g.half + dy);
+    ctx.lineTo(cx - g.half + dx + g.half * 2 * g.p1, cy - g.half + dy + g.half * 2 * g.p1);
+  }
+  if (g.p2 > 0) {
+    ctx.moveTo(cx + g.half + dx, cy - g.half + dy);
+    ctx.lineTo(cx + g.half + dx - g.half * 2 * g.p2, cy - g.half + dy + g.half * 2 * g.p2);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 function xMark(r, cx, cy, size, color) {
   drawX(r, cx, cy, size, color, 1);
 }
@@ -852,41 +884,32 @@ function xMark(r, cx, cy, size, color) {
 /** 逐笔显现的 X：p1/p2 分别为两笔的进度，1 为完整 */
 function drawX(r, cx, cy, size, color, progress) {
   var ctx = r.ctx;
-  var half = size * 0.26;
-  var p = progress == null ? 1 : Math.max(0, Math.min(1, progress));
-  var p1 = Math.min(1, p * 2);
-  var p2 = Math.max(0, p * 2 - 1);
-  var lw = Math.max(2, size * 0.17);
+  var g = xShape(size, progress);
   var shadow = size >= 18 ? Math.max(0.8, size * 0.025) : 0;
 
-  function pass(dx, dy, stroke, alphaValue) {
-    if (!p1 && !p2) return;
-    ctx.save();
-    ctx.globalAlpha = alphaValue;
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lw;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    if (p1 > 0) {
-      ctx.moveTo(cx - half + dx, cy - half + dy);
-      ctx.lineTo(cx - half + dx + half * 2 * p1, cy - half + dy + half * 2 * p1);
-    }
-    if (p2 > 0) {
-      ctx.moveTo(cx + half + dx, cy - half + dy);
-      ctx.lineTo(cx + half + dx - half * 2 * p2, cy - half + dy + half * 2 * p2);
-    }
-    ctx.stroke();
-    ctx.restore();
-  }
-
   // 轻投影：让 X 从色块上“浮”起来，小图（规则示意）不画
-  if (shadow) pass(0, shadow, themeBase.color.ink, 0.14);
-  pass(0, 0, color, 1);
+  if (shadow) strokeX(ctx, cx, cy, g, 0, shadow, themeBase.color.ink, g.lw, 0.14);
+  strokeX(ctx, cx, cy, g, 0, 0, color, g.lw, 1);
 }
 
 function xMarkPartial(r, cx, cy, size, color, progress) {
   drawX(r, cx, cy, size, color, progress);
+}
+
+/**
+ * 棋盘格与操作示例里的 X：统一白色主笔 + 深棕细描边。
+ * 与通用 xMark 分开，避免影响关闭按钮、规则小图里的同款细笔画。
+ */
+function xMarkTile(r, cx, cy, size) {
+  xMarkTilePartial(r, cx, cy, size, 1);
+}
+
+function xMarkTilePartial(r, cx, cy, size, progress) {
+  var ctx = r.ctx;
+  var g = xShape(size, progress);
+  var edge = Math.max(1, size * 0.035);
+  strokeX(ctx, cx, cy, g, 0, 0, themeBase.color.xDark, g.lw + edge * 2, 1);
+  strokeX(ctx, cx, cy, g, 0, 0, themeBase.color.xLight, g.lw, 1);
 }
 
 /* ---------------- 图标 ---------------- */
@@ -1408,6 +1431,8 @@ module.exports = {
   catFace: catFace,
   xMark: xMark,
   xMarkPartial: xMarkPartial,
+  xMarkTile: xMarkTile,
+  xMarkTilePartial: xMarkTilePartial,
   iconCircle: iconCircle,
   iconBack: iconBack,
   iconGear: iconGear,

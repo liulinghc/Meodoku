@@ -22,14 +22,22 @@ var store = {};
 var handlers = {};
 var audioLog = [];
 
-function FakeCtx() { this.ops = 0; this.texts = []; }
+function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
   'arcTo', 'arc', 'rect', 'clip', 'fill', 'stroke', 'save', 'restore',
   'quadraticCurveTo', 'bezierCurveTo', 'translate', 'scale', 'rotate'].forEach(function (m) {
   FakeCtx.prototype[m] = function () { this.ops++; };
 });
-// 记录最近一帧实际绘制的文字，便于检查占位符/undefined 等文案问题
-FakeCtx.prototype.clearRect = function () { this.ops++; this.texts.length = 0; };
+// 记录最近一帧实际绘制的文字与笔画，便于检查文案问题与 X 描边
+FakeCtx.prototype.clearRect = function () {
+  this.ops++;
+  this.texts.length = 0;
+  this.strokes.length = 0;
+};
+FakeCtx.prototype.stroke = function () {
+  this.ops++;
+  this.strokes.push({ color: this.strokeStyle, width: this.lineWidth });
+};
 FakeCtx.prototype.fillText = function (s) { this.ops++; this.texts.push(String(s)); };
 FakeCtx.prototype.measureText = function (s) { return { width: String(s).length * 8 }; };
 FakeCtx.prototype.drawImage = function () { this.ops++; };
@@ -532,6 +540,14 @@ drawMod.iconCheckin(iconR, 20, 20, 20, '#6E4A42');
 drawMod.iconShield(iconR, 20, 20, 16, '#5FAF7C');
 check('签到与隐私图标可独立绘制', iconCtx.ops > 10,
   'ops=' + iconCtx.ops);
+var xCtx = new FakeCtx();
+drawMod.xMarkTile({ ctx: xCtx }, 30, 30, 40);
+check('棋盘 X 统一白色主笔加暖棕细描边',
+  xCtx.strokes.length === 2 &&
+  xCtx.strokes[0].color === themeBase.color.xDark &&
+  xCtx.strokes[1].color === themeBase.color.xLight &&
+  xCtx.strokes[0].width > xCtx.strokes[1].width,
+  'strokes=' + JSON.stringify(xCtx.strokes));
 check('圆润中文字体栈已启用', /PingFang SC/.test(app.renderer.ctx.font || ''),
   'font=' + app.renderer.ctx.font);
 check('子页面标题字号大于正文、小于首页标题',

@@ -119,7 +119,7 @@ GuideScene.prototype._renderTap = function (r, L) {
 
     r.roundRect(row.x, row.y, row.size, row.size, th.radius.tileSm, color);
     if (i === 0) {
-      draw.xMark(r, cx, cy, row.size * 1.15, draw.xColorFor(color));
+      draw.xMarkTile(r, cx, cy, row.size * 1.15);
     } else if (i === 1) {
       draw.catFace(r, cx, cy + row.size * 0.04, row.size, cat, {});
     } else {
