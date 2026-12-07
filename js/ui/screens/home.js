@@ -158,9 +158,6 @@ HomeScene.prototype._renderTop = function (r) {
     r.strokeCircle(L.checkin.cx + L.checkin.r * 0.72, L.checkin.cy - L.checkin.r * 0.72, dr, th.color.card, 1.5 * s);
   }
 
-  // 设置
-  draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
-    draw.iconGear, 18 * s, th.color.text);
 };
 
 HomeScene.prototype._renderTitle = function (r) {
@@ -323,6 +320,7 @@ HomeScene.prototype._renderCards = function (r) {
       sub: format(copy.homeShopSub, app.progress.tickets()) }
   ];
 
+  var claimable = app.achievements.claimableCount();
   for (var i = 0; i < L.cards.length; i++) {
     var card = L.cards[i];
     var def = defs[i];
@@ -352,7 +350,8 @@ HomeScene.prototype._renderCards = function (r) {
       maxWidth: card.w - 8 * s
     });
 
-    if (i === 0 && !daily.cleared) {
+    var showDot = (i === 0 && !daily.cleared) || (i === 1 && claimable > 0);
+    if (showDot) {
       var dr = 4.5 * s;
       r.circle(card.x + card.w - 10 * s, card.y + 10 * s, dr, th.color.dot);
       r.strokeCircle(card.x + card.w - 10 * s, card.y + 10 * s, dr, th.color.card, 1.5 * s);
@@ -395,10 +394,6 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
   }
   if (hit.inCircleLoose(x, y, L.help)) {
     app.sm.push('guide');
-    return;
-  }
-  if (hit.inCircleLoose(x, y, L.gear)) {
-    app.toast.show(copy.toastGear);
     return;
   }
   if (hit.inRect(x, y, L.coin)) {

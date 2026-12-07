@@ -4,8 +4,8 @@
  */
 module.exports = {
   APP_NAME: '喵喵迷阵',
-  VERSION: '0.5.1',
-  STAGE: 'S5.1',
+  VERSION: '0.6.0',
+  STAGE: 'S5.3',
 
   SAVE_KEY: 'md:save:v1',
   SAVE_BAK_KEY: 'md:save:bak',

@@ -6,6 +6,7 @@ var copy = require('../../data/copy');
 var hit = require('../hit');
 var format = require('../../core/format');
 var uiKit = require('../widgets/ui-kit');
+var themeData = require('../../data/theme');
 
 var FLIGHT_LIFE = 0.66;
 
@@ -120,6 +121,13 @@ ShopScene.prototype._itemIcon = function (item) {
   return draw.iconBag;
 };
 
+/** 皮肤缩略色板：取该皮肤里色相差异最大的四个区域色 */
+ShopScene.prototype._skinColors = function (item) {
+  if (!item || item.type !== 'skin') return null;
+  var colors = themeData.palette(item.id);
+  return [colors[1], colors[3], colors[5], colors[8]];
+};
+
 ShopScene.prototype._itemColor = function (item) {
   var th = this.app.theme;
   if (item.type === 'ticket') return th.color.gold;
@@ -148,7 +156,21 @@ ShopScene.prototype._renderItems = function (r) {
     var iconCx = row.x + 32 * s;
     var iconCy = row.y + row.h / 2;
     var color = this._itemColor(item);
-    uiKit.iconTray(r, iconCx, iconCy, 18 * s, color, this._itemIcon(item), 20 * s, color);
+    var skinColors = this._skinColors(item);
+    if (skinColors) {
+      // 皮肤不再用通用背包图标：直接展示该套区域色板，购买前可辨
+      r.circle(iconCx, iconCy, 18 * s, th.color.surfaceWarm);
+      var sw = 10 * s;
+      var sg = 2 * s;
+      var off = (sw + sg) / 2;
+      for (var sk = 0; sk < 4; sk++) {
+        var sx = iconCx + (sk % 2 ? off : -off) - sw / 2;
+        var sy = iconCy + (sk >= 2 ? off : -off) - sw / 2;
+        r.roundRect(sx, sy, sw, sw, 2.5 * s, skinColors[sk]);
+      }
+    } else {
+      uiKit.iconTray(r, iconCx, iconCy, 18 * s, color, this._itemIcon(item), 20 * s, color);
+    }
 
     r.text(meta.name, row.x + 58 * s, iconCy - 10 * s, {
       size: th.font.small,

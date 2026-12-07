@@ -24,7 +24,7 @@ Layout.prototype.sp = function (v) { return v * this.s; };
  * 顶部内容的起点。
  *
  * 微信右上角胶囊由系统绘制，永远压在画布最上层。游戏自绘的返回键、金币、
- * 帮助/签到/设置等如果放在安全区顶部就会和胶囊重叠（截图里的问题）。
+ * 帮助/签到等按钮如果放在安全区顶部就会和胶囊重叠（截图里的问题）。
  * 有胶囊信息时，整条自定义顶栏让到胶囊下方；没有胶囊信息时维持原来
  * 的“安全区 + 8”行为，老版本基础库也不会被顶开。
  */
@@ -125,8 +125,7 @@ Layout.prototype.game = function (n) {
     collapsed: collapsed,
     topBar: { x: margin, y: topY, w: w - 2 * margin, h: topH },
     back: { cx: margin + 22 * s, cy: topY + topH / 2, r: 22 * s },
-    help: { cx: w - margin - 70 * s, cy: topY + topH / 2, r: 22 * s },
-    gear: { cx: w - margin - 22 * s, cy: topY + topH / 2, r: 22 * s },
+    help: { cx: w - margin - 22 * s, cy: topY + topH / 2, r: 22 * s },
     hud: {
       y: hudY, h: hudH, gap: hudGap,
       progress: { x: margin, y: hudY, w: hudW, h: hudH },
@@ -185,9 +184,8 @@ Layout.prototype.home = function () {
     margin: margin,
     topBar: { y: topY, h: topH },
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
-    help: { cx: w - margin - 108 * s, cy: topY + 16 * s, r: 18 * s },
-    checkin: { cx: w - margin - 64 * s, cy: topY + 16 * s, r: 18 * s },
-    gear: { cx: w - margin - 18 * s, cy: topY + 16 * s, r: 18 * s },
+    help: { cx: w - margin - 62 * s, cy: topY + 16 * s, r: 18 * s },
+    checkin: { cx: w - margin - 18 * s, cy: topY + 16 * s, r: 18 * s },
     titleY: titleY,
     kicker: { x: w / 2 - 60 * s, y: pillY, w: 120 * s, h: pillH },
     cat: { cx: w / 2, cy: catCY, size: catSize },
@@ -311,6 +309,7 @@ Layout.prototype.result = function () {
   var statsH = 86 * s;
   var statsW = w - 2 * margin;
   var statsTop = contentTop + contentH * 0.60;
+  var ratingY = contentTop + contentH * 0.53;
   var ribbonW = 62 * s;
   var ribbonH = 20 * s;
 
@@ -321,7 +320,9 @@ Layout.prototype.result = function () {
     titleY: contentTop + contentH * 0.30,
     subY: contentTop + contentH * 0.30 + 34 * s,
     paws: { cy: contentTop + contentH * 0.47, size: pawsSize, gap: pawsGap },
-    ratingY: contentTop + contentH * 0.53,
+    ratingY: ratingY,
+    // 新解锁摘要贴在评级下方；矮屏向上收，但不压住信息卡
+    unlockY: Math.min(ratingY + 15 * s, statsTop - 7 * s),
     stats: {
       x: margin, y: statsTop, w: statsW, h: statsH,
       // 最佳成绩角标压在信息卡右上边缘，避免另占一行
@@ -571,7 +572,13 @@ Layout.prototype.album = function () {
       x: p.topBar.x + p.topBar.w - achW,
       y: p.topBar.y + (p.topBar.h - achH) / 2,
       w: achW,
-      h: achH
+      h: achH,
+      // 可领取红点压在胶囊右上角
+      badge: {
+        cx: p.topBar.x + p.topBar.w - 3 * s,
+        cy: p.topBar.y + (p.topBar.h - achH) / 2 + 3 * s,
+        r: 5 * s
+      }
     },
     pills: { x: p.margin, y: pillsY, w: w, h: pillsH, half: (w - 8 * s) / 2 },
     grid: {

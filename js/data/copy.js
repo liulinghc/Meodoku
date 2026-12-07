@@ -133,7 +133,6 @@ module.exports = {
   toastChapterLocked: '通关上一章后才能进入',
   toastDebugOn: '调试信息已开启',
   toastDebugOff: '调试信息已关闭',
-  toastGear: '设置将在 S7 上线',
 
   toastHintTicket: '提示券 -1 · 已放下一只猫',
   toastHintCoin: '金币 -%d · 已放下一只猫',
@@ -165,6 +164,10 @@ module.exports = {
   resultBestTag: '最佳',
   resultBestTagNew: '新纪录',
   resultCoins: '金币 +%d',
+  resultUnlockCatOne: '新猫咪 %s',
+  resultUnlockCats: '新猫咪 ×%d',
+  resultUnlockAchievements: '新成就 ×%d',
+  resultUnlockBoth: '%s · %s',
   resultReplay: '再次通关，本关无重复奖励',
   resultNext: '下 一 关',
   resultMap: '返 回 地 图',
@@ -190,6 +193,8 @@ module.exports = {
   dailyRewardDesc: '%d 金币起 · 1–2 猫爪碎片',
   dailyHistoryTitle: '最近 7 天',
   dailyPlay: '开始今日挑战',
+  dailyContinue: '继续今日挑战',
+  dailyPending: '上次进度已保存，继续挑战',
   dailyReplay: '今日已通关 · 再玩一次',
   dailyGuarded: '系统时间异常，今日奖励暂停',
   dailyWeekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
@@ -202,6 +207,8 @@ module.exports = {
   dailyResultGuarded: '系统时间异常，本次不计奖励与连胜',
   toastDailyReward: '金币 +%d · 碎片 +%d',
   toastDailyReplay: '今日奖励已领取',
+  toastDailySaved: '进度已保存，稍后可继续',
+  toastDailyResumed: '已恢复今日挑战进度',
 
   // S5 签到
   checkinTitle: '每日签到',
@@ -260,6 +267,7 @@ module.exports = {
   // S5 成就
   achievementsTitle: '成就',
   achievementsCount: '%d / %d 已达成',
+  achievementsClaimable: '%d / %d 已达成 · %d 项可领',
   achievementClaim: '领取 %d 金币',
   achievementClaimTicket: '领取 %d 金币 + %d 券',
   achievementClaimed: '已领取',

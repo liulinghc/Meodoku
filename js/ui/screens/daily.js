@@ -127,11 +127,13 @@ DailyScene.prototype._renderHero = function (r, st) {
   draw.catFace(r, c.cat.cx, c.cat.cy, c.cat.size, app.collection.equippedCat(), {});
 
   var line = st.guarded ? copy.dailyGuarded :
-    (st.cleared ? copy.dailyDoneBadge : copy.dailyGoal);
+    (st.cleared ? copy.dailyDoneBadge :
+      (st.pending ? copy.dailyPending : copy.dailyGoal));
   r.text(line, c.x + 16 * s, c.y + 114 * s, {
     size: th.font.small,
     weight: '700',
-    color: st.guarded ? th.color.conflict : th.color.gold,
+    color: st.guarded ? th.color.conflict :
+      (st.pending && !st.cleared ? th.color.brand : th.color.gold),
     maxWidth: c.w - 106 * s
   });
 };
@@ -262,7 +264,8 @@ DailyScene.prototype._renderCta = function (r, st) {
   var c = this.L.cta;
   var unavailable = !st.level;
   var disabled = st.guarded || unavailable;
-  var label = st.cleared ? copy.dailyReplay : copy.dailyPlay;
+  var label = st.cleared ? copy.dailyReplay :
+    (st.pending ? copy.dailyContinue : copy.dailyPlay);
   if (st.guarded) label = copy.dailyGuarded;
   if (unavailable) label = copy.toastDailyUnavailable;
 

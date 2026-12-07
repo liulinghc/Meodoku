@@ -63,6 +63,16 @@ Achievements.prototype.count = function () {
   return n;
 };
 
+/** 已达成但还没领奖的成就数，用于入口红点 */
+Achievements.prototype.claimableCount = function () {
+  var n = 0;
+  for (var i = 0; i < config.ACHIEVEMENTS.length; i++) {
+    var id = config.ACHIEVEMENTS[i].id;
+    if (this.isUnlocked(id) && !this.isClaimed(id)) n++;
+  }
+  return n;
+};
+
 /** 只标记达成；奖励由玩家在成就页点“领取” */
 Achievements.prototype.check = function () {
   var d = this.d();

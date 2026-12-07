@@ -45,7 +45,9 @@ function defaults() {
       history: {},
       lastClaimTs: 0,
       lastSeenTs: 0,
-      timeGuardDate: ''
+      timeGuardDate: '',
+      // 当日未完成的每日挑战盘面（仅保留当天，不占主线单槽）
+      pending: null
     },
     signin: {
       lastDate: '',
@@ -282,6 +284,32 @@ function normalizeDaily(raw) {
   out.lastClaimTs = int(raw.lastClaimTs, 0, 0);
   out.lastSeenTs = int(raw.lastSeenTs, 0, 0);
   out.timeGuardDate = date.isKey(raw.timeGuardDate) ? raw.timeGuardDate : '';
+
+  // 每日挑战续玩：日期 + 尺寸 + 盘面都要合法；过期日期由每日服务忽略
+  var p = obj(raw.pending);
+  if (p && date.isKey(p.date)) {
+    var pn = int(p.n, 0, 4, 9);
+    if (pn >= 4 && Array.isArray(p.cells) && p.cells.length === pn * pn) {
+      var pcells = [];
+      var pok = true;
+      for (var pi = 0; pi < p.cells.length; pi++) {
+        var pv = p.cells[pi];
+        if (pv !== 0 && pv !== 1 && pv !== 2) { pok = false; break; }
+        pcells.push(pv);
+      }
+      if (pok) {
+        out.pending = {
+          date: p.date,
+          n: pn,
+          cells: pcells,
+          timeMs: int(p.timeMs, 0, 0, 24 * 3600 * 1000),
+          moves: int(p.moves, 0, 0),
+          mistakes: int(p.mistakes, 0, 0),
+          hintsUsed: int(p.hintsUsed, 0, 0)
+        };
+      }
+    }
+  }
   return out;
 }
 

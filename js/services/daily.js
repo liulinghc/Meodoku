@@ -123,6 +123,34 @@ Daily.prototype.guarded = function () {
   return this.d().daily.timeGuardDate === this.todayKey();
 };
 
+/** 指定日期的未完成续玩盘面；过期日期返回 null */
+Daily.prototype.pendingFor = function (dateKey) {
+  var key = dateKey || this.todayKey();
+  var p = this.d().daily.pending;
+  return p && p.date === key ? p : null;
+};
+
+Daily.prototype.savePending = function (data) {
+  if (!data || !date.isKey(data.date)) return;
+  this.d().daily.pending = {
+    date: data.date,
+    n: data.n,
+    cells: data.cells.slice(),
+    timeMs: Math.max(0, Math.round(data.timeMs || 0)),
+    moves: Math.max(0, data.moves || 0),
+    mistakes: Math.max(0, data.mistakes || 0),
+    hintsUsed: Math.max(0, data.hintsUsed || 0)
+  };
+  this.save.touch();
+};
+
+Daily.prototype.clearPending = function (dateKey) {
+  var p = this.d().daily.pending;
+  if (!p || (dateKey && p.date !== dateKey)) return;
+  this.d().daily.pending = null;
+  this.save.touch();
+};
+
 Daily.prototype.status = function () {
   var today = this.todayKey();
   var level = this.level(today);
@@ -132,6 +160,7 @@ Daily.prototype.status = function () {
     level: level,
     cleared: this.isCleared(today),
     guarded: this.guarded(),
+    pending: !!this.pendingFor(today),
     streak: this.streak(),
     bestStreak: this.bestStreak(),
     total: this.totalDays()
@@ -169,6 +198,12 @@ Daily.prototype.complete = function (info) {
   if (date.diff(target, today) < 0) target = today;
   var level = this.level(target);
   if (!level) return { ok: false, reason: 'unavailable' };
+
+  // 已通关（含重玩/受限）都清掉当日未完成盘面
+  if (d.daily.pending && d.daily.pending.date === target) {
+    d.daily.pending = null;
+    this.save.touch();
+  }
 
   if (d.daily.history[target]) {
     return {

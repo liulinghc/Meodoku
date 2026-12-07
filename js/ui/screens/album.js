@@ -83,6 +83,13 @@ AlbumScene.prototype._renderTop = function (r) {
     weight: '700',
     color: th.color.bandDeep
   });
+
+  if (app.achievements.claimableCount() > 0) {
+    var b = ach.badge;
+    var pulse = 1 + Math.sin(this.t * 5) * 0.08;
+    r.circle(b.cx, b.cy, b.r * pulse, th.color.dot);
+    r.strokeCircle(b.cx, b.cy, b.r * pulse, th.color.card, 1.5 * s);
+  }
 };
 
 AlbumScene.prototype._renderPills = function (r) {

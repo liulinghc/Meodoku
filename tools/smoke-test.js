@@ -459,8 +459,12 @@ check('首页顶栏整体位于胶囊下方', capHome.topBar.y >= capBottom,
 check('首页顶部按钮不与胶囊重叠',
   capHome.coin.y >= capBottom &&
   circleTop(capHome.help) >= capBottom &&
-  circleTop(capHome.checkin) >= capBottom &&
-  circleTop(capHome.gear) >= capBottom);
+  circleTop(capHome.checkin) >= capBottom);
+check('首页不再显示齿轮设置入口', capHome.gear === undefined);
+check('首页顶部按钮靠右对齐',
+  capHome.checkin.cx + capHome.checkin.r <= app.env.width - capHome.margin + 0.5 &&
+  capHome.help.cx < capHome.checkin.cx,
+  'help=' + capHome.help.cx + ' checkin=' + capHome.checkin.cx);
 var capPage = app.layout.page();
 check('子页面页头位于胶囊下方',
   capPage.topBar.y >= capBottom &&
@@ -651,7 +655,7 @@ check('玩法说明关闭按钮返回首页', sceneName(app) === 'home');
 tap((menuCap.left + menuCap.right) / 2, (menuCap.top + menuCap.bottom) / 2);
 frames(app, 1);
 check('点击胶囊区域不会误触游戏顶部按钮',
-  sceneName(app) === 'home' && app.toast.text !== copyMod.toastGear,
+  sceneName(app) === 'home' && app.toast.text === '',
   'scene=' + sceneName(app) + ' toast=' + app.toast.text);
 tap(homeL.cta.x + homeL.cta.w / 2, homeL.cta.y + homeL.cta.h / 2);
 frames(app, 1);
@@ -704,9 +708,9 @@ var gameLx = app.layout.game(gameL0.n);
 check('对局顶栏与按钮均避开胶囊区',
   gameLx.topBar.y >= capBottom &&
   circleTop(gameLx.back) >= capBottom &&
-  circleTop(gameLx.help) >= capBottom &&
-  circleTop(gameLx.gear) >= capBottom,
+  circleTop(gameLx.help) >= capBottom,
   'top=' + gameLx.topBar.y + ' capBottom=' + capBottom);
+check('对局页不再显示齿轮设置入口', gameLx.gear === undefined);
 tap(gameLx.help.cx, gameLx.help.cy);
 frames(app, 1);
 check('对局内可打开玩法说明', sceneName(app) === 'guide');
@@ -868,6 +872,12 @@ check('重开前计时已推进', game.elapsed > 0.2, 'elapsed=' + game.elapsed.
 tap(undoBtn.cx, undoBtn.cy);
 check('撤销回到 X', game.cells[1] === 1, 'cell=' + game.cells[1]);
 
+var beforeRestart = {
+  elapsed: game.elapsed,
+  moves: game.moves,
+  mistakes: game.mistakes,
+  hintsUsed: game.hintsUsed
+};
 tap(restartBtn.cx, restartBtn.cy);
 check('重开清空棋盘', game.cells[0] === 0 && game.cells[1] === 0);
 check('重开清除 X 动画时间戳', Object.keys(game.markAt).length === 0,
@@ -878,6 +888,13 @@ check('重开有明确提示', app.toast.text === copy.toastRestarted);
 
 tap(undoBtn.cx, undoBtn.cy);
 check('撤销恢复重开前盘面', game.cells[0] === 2 && game.cells[1] === 1);
+check('撤销重开同时恢复用时/步数/失误/提示',
+  Math.abs(game.elapsed - beforeRestart.elapsed) < 0.001 &&
+  game.moves === beforeRestart.moves &&
+  game.mistakes === beforeRestart.mistakes &&
+  game.hintsUsed === beforeRestart.hintsUsed,
+  'elapsed=' + game.elapsed.toFixed(3) + ' moves=' + game.moves +
+  ' mistakes=' + game.mistakes + ' hints=' + game.hintsUsed);
 
 tap(restartBtn.cx, restartBtn.cy);
 check('再次重开清空盘面', game.cells[0] === 0 && game.cells[1] === 0);
@@ -990,6 +1007,10 @@ check('结算信息卡不与按钮重叠', R.stats.y + R.stats.h < R.cta.y);
 check('结算内容避开胶囊区', R.cat.cy - R.cat.r >= capBottom,
   'catTop=' + (R.cat.cy - R.cat.r) + ' capBottom=' + capBottom);
 check('结算主按钮带立体底座', R.ctaDepth > 0, 'depth=' + R.ctaDepth);
+check('结算新解锁摘要位于评级与信息卡之间',
+  R.unlockY > R.ratingY && R.unlockY < R.stats.y,
+  'rating=' + R.ratingY.toFixed(1) + ' unlock=' + R.unlockY.toFixed(1) +
+  ' stats=' + R.stats.y.toFixed(1));
 check('结算最佳缎带挂在信息卡右上角',
   R.stats.ribbon.x >= R.stats.x &&
   R.stats.ribbon.x + R.stats.ribbon.w <= R.stats.x + R.stats.w + 0.5 &&
@@ -1039,6 +1060,29 @@ check('结算彩纸分远近两层且不超过 24 个', (function () {
     else if (result.particles[pi].layer === 1) near++;
   }
   return result.particles.length === 24 && far === 10 && near === 14;
+})());
+check('结算展示本局新解锁猫咪与成就', (function () {
+  var ResultMod = require('../js/ui/screens/result');
+  var temp = new ResultMod(app);
+  var info = {};
+  for (var k in result.info) if (result.info.hasOwnProperty(k)) info[k] = result.info[k];
+  info.newCats = [{ id: 'test', cat: { name: '测试猫' } }];
+  info.newAchievements = [{ id: 'first_clear' }];
+  temp.enter(info);
+  temp.t = 1.2;
+  app.renderer.begin();
+  temp.render(app.renderer);
+  var wanted = fmtResult(copy.resultUnlockBoth,
+    fmtResult(copy.resultUnlockCatOne, '测试猫'),
+    fmtResult(copy.resultUnlockAchievements, 1));
+  var texts = app.renderer.ctx.texts;
+  return temp._unlockLabel(info) === wanted && texts.indexOf(wanted) >= 0;
+})());
+check('结算没有新解锁时不显示摘要', (function () {
+  var ResultMod = require('../js/ui/screens/result');
+  var temp = new ResultMod(app);
+  return temp._unlockLabel({}) === '' &&
+    temp._unlockLabel({ newCats: [], newAchievements: [] }) === '';
 })());
 check('结算奖励只放射一次（重绘不新增粒子）', (function () {
   var before = result.particles.length;
@@ -1401,6 +1445,38 @@ console.log('[6b] S5 服务层（每日 / 签到 / 图鉴 / 成就 / 商店）')
       config.DAILY_BASE_COINS + config.DAILY_STREAK_STEP, 'streak=' + broken.streak);
     check('历史只保留已通关日期', Object.keys(dl.save.data.daily.history).length === 4);
 
+    /* ---- 每日挑战：当日续玩盘面 ---- */
+    setDay(2026, 11, 19);
+    var pendingDl = makeS5();
+    var pendingLevel = pendingDl.daily.level('2026-11-19');
+    var pendingCells = [];
+    for (var pci = 0; pci < pendingLevel.n * pendingLevel.n; pci++) pendingCells.push(0);
+    pendingCells[pendingLevel.solution[0]] = 2;
+    pendingDl.daily.savePending({
+      date: '2026-11-19',
+      n: pendingLevel.n,
+      cells: pendingCells,
+      timeMs: 4200,
+      moves: 3,
+      mistakes: 1,
+      hintsUsed: 0
+    });
+    var pendingSaved = pendingDl.daily.pendingFor('2026-11-19');
+    check('每日挑战可保存当日盘面',
+      !!pendingSaved && pendingSaved.cells[pendingLevel.solution[0]] === 2 &&
+      pendingSaved.moves === 3 && pendingDl.daily.status().pending === true);
+    var pendingNorm = Save.normalize(pendingDl.save.data);
+    check('每日续玩盘面可通过存档校验',
+      !!pendingNorm.daily.pending &&
+      pendingNorm.daily.pending.date === '2026-11-19' &&
+      pendingNorm.daily.pending.cells.length === pendingLevel.n * pendingLevel.n &&
+      pendingNorm.daily.pending.timeMs === 4200);
+    check('每日续玩不占用主线单槽',
+      pendingNorm.resume.index === 0 && pendingNorm.resume.cells.length === 0);
+    pendingDl.daily.complete({ date: '2026-11-19', timeMs: 4200, paws: 2 });
+    check('完成每日挑战后清除续玩盘面',
+      !pendingDl.daily.pendingFor('2026-11-19') && pendingDl.daily.status().pending === false);
+
     /* ---- 改时间：止损式守护 ---- */
     var guard = makeS5();
     setDay(2026, 11, 20);
@@ -1553,8 +1629,11 @@ console.log('[6b] S5 服务层（每日 / 签到 / 图鉴 / 成就 / 商店）')
     var achCoins0 = ac.progress.coins();
     ac.achievements.check();
     check('首通成就自动标记', ac.achievements.isUnlocked('first_clear'));
+    check('可领取成就数只统计未领', ac.achievements.claimableCount() === 1,
+      'claimable=' + ac.achievements.claimableCount());
     check('标记成就不自动发金币', ac.progress.coins() === achCoins0);
     var claimA = ac.achievements.claim('first_clear');
+    check('领取后不再计入可领取', ac.achievements.claimableCount() === 0);
     check('手动领取成就发奖', claimA.ok && claimA.coins === 50 &&
       ac.progress.coins() === achCoins0 + 50);
     check('成就不可重复领取', ac.achievements.claim('first_clear').reason === 'claimed');
@@ -1840,6 +1919,7 @@ check('每日历史盖章回弹且连胜火焰轻跳',
   Math.abs(dailyScene7._flameBounce()) > 0);
 var DL7 = app.layout.daily();
 var coinsBeforeDaily = app.progress.coins();
+var mainResumeBeforeDaily = app.progress.d().resume.index;
 tap(DL7.cta.x + DL7.cta.w / 2, DL7.cta.y + DL7.cta.h / 2);
 frames(app, 1);
 check('每日页进入每日对局',
@@ -1847,6 +1927,20 @@ check('每日页进入每日对局',
   app.sm.top().dailyDate === app.daily.todayKey());
 
 var dg7 = app.sm.top();
+
+// 只进入、一次都没操作就返回：不应留下“继续挑战”状态
+tap(dg7.L.back.cx, dg7.L.back.cy);
+frames(app, 2);
+check('每日挑战无操作返回不产生续玩状态',
+  sceneName(app) === 'daily' &&
+  !app.daily.pendingFor(app.daily.todayKey()) &&
+  app.daily.status().pending === false &&
+  app.toast.text !== copy.toastDailySaved,
+  'scene=' + sceneName(app) + ' toast=' + app.toast.text);
+var DL7noop = app.layout.daily();
+tap(DL7noop.cta.x + DL7noop.cta.w / 2, DL7noop.cta.y + DL7noop.cta.h / 2);
+frames(app, 1);
+dg7 = app.sm.top();
 
 // 挑战模式回归：斜角相邻的两只猫必须判冲突，不能进入结算
 dg7._restart();
@@ -1862,6 +1956,47 @@ check('每日挑战斜角相邻两只猫判冲突且不结算',
 dg7._restart();
 frames(app, 1);
 
+// 当日续玩：放下一只正确的猫后离开，再回来应恢复盘面与统计
+var pendIdx = -1;
+for (var pr7 = 0; pr7 < dg7.n; pr7++) {
+  var pc7 = dg7.level.solution[pr7];
+  var pi7 = pr7 * dg7.n + pc7;
+  if (!dg7.givenSet[pi7] && dg7.cells[pi7] === 0) { pendIdx = pi7; break; }
+}
+tapCell(app, dg7, Math.floor(pendIdx / dg7.n), pendIdx % dg7.n);
+tapCell(app, dg7, Math.floor(pendIdx / dg7.n), pendIdx % dg7.n);
+frames(app, 20);
+var pendingMoves = dg7.moves;
+var pendingElapsed = dg7.elapsed;
+tap(dg7.L.back.cx, dg7.L.back.cy);
+frames(app, 2);
+check('每日挑战中途返回每日页',
+  sceneName(app) === 'daily' && app.toast.text === copy.toastDailySaved,
+  'scene=' + sceneName(app) + ' toast=' + app.toast.text);
+var dailyPendingNow = app.daily.pendingFor(app.daily.todayKey());
+check('离开每日挑战时保存当日盘面',
+  !!dailyPendingNow && dailyPendingNow.cells[pendIdx] === 2 &&
+  dailyPendingNow.moves === pendingMoves,
+  'pending=' + (dailyPendingNow && dailyPendingNow.moves));
+check('每日续玩与主线续玩槽互不覆盖',
+  app.progress.d().resume.index === mainResumeBeforeDaily,
+  'mainResume=' + app.progress.d().resume.index +
+  ' before=' + mainResumeBeforeDaily);
+var DL7b = app.layout.daily();
+check('每日页识别到待续玩状态', app.daily.status().pending === true);
+tap(DL7b.cta.x + DL7b.cta.w / 2, DL7b.cta.y + DL7b.cta.h / 2);
+frames(app, 1);
+dg7 = app.sm.top();
+check('再次进入每日挑战恢复盘面',
+  sceneName(app) === 'game' && dg7.dailyMode === true &&
+  dg7.cells[pendIdx] === 2 && dg7.moves === pendingMoves,
+  'cells=' + dg7.cells[pendIdx] + ' moves=' + dg7.moves);
+check('恢复每日挑战用时',
+  Math.abs(dg7.elapsed - pendingElapsed) < 0.05,
+  'elapsed=' + dg7.elapsed.toFixed(2) + ' before=' + pendingElapsed.toFixed(2));
+check('恢复每日挑战有明确提示', app.toast.text === copy.toastDailyResumed,
+  'toast=' + app.toast.text);
+
 fillSolution(app, dg7);
 frames(app, 50);
 check('每日对局完成进入每日结算',
@@ -1873,6 +2008,9 @@ check('每日结算首通发币与碎片',
   'coins=' + dailyInfo.coins + ' frag=' + dailyInfo.fragments);
 check('每日结算写入今日历史', app.daily.isCleared(app.daily.todayKey()) &&
   app.daily.totalDays() >= 1);
+check('每日通关后清除续玩盘面',
+  !app.daily.pendingFor(app.daily.todayKey()) &&
+  app.daily.status().pending === false);
 
 var RD7 = app.layout.result();
 tap(RD7.cta.x + RD7.cta.w / 2, RD7.cta.y + RD7.cta.h / 2);
@@ -1910,6 +2048,13 @@ check('图鉴展示 16 只猫、4 列网格',
   album7.cells.length === 16 && AL7.grid.cols === 4);
 check('图鉴详情卡避开胶囊区', AL7.detail.y >= capBottom,
   'detailY=' + AL7.detail.y + ' capBottom=' + capBottom);
+check('图鉴成就入口带可领取红点锚点',
+  app.achievements.claimableCount() > 0 &&
+  AL7.ach.badge.cx >= AL7.ach.x &&
+  AL7.ach.badge.cx <= AL7.ach.x + AL7.ach.w + 0.5 &&
+  AL7.ach.badge.cy >= AL7.ach.y &&
+  AL7.ach.badge.cy <= AL7.ach.y + AL7.ach.h + 0.5,
+  'claimable=' + app.achievements.claimableCount());
 check('墨墨已解锁、奶糖仍锁定',
   app.collection.isUnlocked('mo') && !app.collection.isUnlocked('naitang'));
 
@@ -1983,6 +2128,21 @@ checkNoBadText('商店页');
 var shop7 = app.sm.top();
 var SL7 = app.layout.shop();
 check('商店渲染 5 个商品', shop7.rows.length === 5);
+check('商店皮肤行展示真实色板预览', (function () {
+  var skinItem = null;
+  var items = app.shop.items();
+  for (var it = 0; it < items.length; it++) {
+    if (items[it].type === 'skin') { skinItem = items[it]; break; }
+  }
+  var colors = shop7._skinColors(skinItem);
+  if (!colors || colors.length !== 4) return false;
+  var seen = {};
+  for (var ci = 0; ci < colors.length; ci++) {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(colors[ci]) || seen[colors[ci]]) return false;
+    seen[colors[ci]] = true;
+  }
+  return shop7._skinColors({ type: 'ticket' }) === null;
+})());
 
 var shopCoins0 = app.progress.coins();
 var shopTickets0 = app.progress.tickets();
@@ -2062,6 +2222,10 @@ var SR = small.result();
 check('小屏结算主按钮在屏内', SR.cta.y + SR.cta.h <= 568 + 0.5);
 check('小屏结算次按钮在屏内', SR.map.y + SR.map.h <= 568 + 0.5);
 check('小屏结算信息卡不与按钮重叠', SR.stats.y + SR.stats.h < SR.cta.y);
+check('小屏结算新解锁摘要不压信息卡',
+  SR.unlockY > SR.ratingY && SR.unlockY < SR.stats.y,
+  'rating=' + SR.ratingY.toFixed(1) + ' unlock=' + SR.unlockY.toFixed(1) +
+  ' stats=' + SR.stats.y.toFixed(1));
 check('小屏结算最佳缎带不越界',
   SR.stats.ribbon.x >= SR.stats.x &&
   SR.stats.ribbon.x + SR.stats.ribbon.w <= SR.stats.x + SR.stats.w + 0.5,

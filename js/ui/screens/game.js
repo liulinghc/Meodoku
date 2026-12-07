@@ -148,8 +148,10 @@ GameScene.prototype.enter = function (params) {
   this.idleShown = false;
   this.hintGlowT = 0;
 
-  // 续玩：仅主线关卡；每日挑战鼓励当天重试，不与主线单槽混用
-  var resume = this.dailyMode ? null : app.progress.getResume(this.index);
+  // 续玩：主线走单槽 resume；每日挑战只恢复当天自己的 pending 盘面，
+  // 两者互不覆盖，避免玩每日挑战时把主线进度挤掉。
+  var resume = this.dailyMode ?
+    app.daily.pendingFor(this.dailyDate) : app.progress.getResume(this.index);
   if (resume && resume.n === this.n && resume.cells.length === this.n * this.n) {
     this.cells = resume.cells.slice();
     this.elapsed = resume.timeMs / 1000;
@@ -157,7 +159,9 @@ GameScene.prototype.enter = function (params) {
     this.moves = resume.moves;
     this.mistakes = resume.mistakes;
     this.hintsUsed = resume.hintsUsed;
-    if (resume.moves > 0 || resume.timeMs > 500) app.toast.show(copy.toastResumed);
+    if (resume.moves > 0 || resume.timeMs > 500) {
+      app.toast.show(this.dailyMode ? copy.toastDailyResumed : copy.toastResumed);
+    }
   }
   // 预放猫永远以关卡数据为准：续玩档也不能把它们清掉或改掉
   this._applyGivens();
@@ -286,8 +290,6 @@ GameScene.prototype._renderTop = function (r) {
     color: th.color.text,
     align: 'center'
   });
-
-  draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card, draw.iconGear, 19 * s, th.color.text);
 
   r.text(this.dailyMode ? copy.dailyGameTitle : format(copy.levelTitle, this.index), r.w / 2, L.topBar.y + 19 * s, {
     size: th.font.pageTitle,
@@ -837,16 +839,28 @@ GameScene.prototype._recompute = function () {
 
 /** 只保存盘面与计数，不保存撤销栈/动画；已通关则不写 */
 GameScene.prototype._saveResume = function () {
-  if (this.dailyMode || this.solvedFlag || !this.level) return;
-  this.app.progress.saveResume({
-    index: this.index,
+  if (this.solvedFlag || !this.level) return;
+  var data = {
     n: this.n,
     cells: this.cells,
     timeMs: Math.round(this.elapsed * 1000),
     moves: this.moves,
     mistakes: this.mistakes,
     hintsUsed: this.hintsUsed
-  });
+  };
+  if (this.dailyMode) {
+    // 一次操作都没有时不写 pending：否则只是进出一次，每日页也会
+    // 显示“继续挑战”。重开后立即离开同样清掉旧盘面。
+    if (this.moves <= 0) {
+      this.app.daily.clearPending(this.dailyDate);
+      return;
+    }
+    data.date = this.dailyDate;
+    this.app.daily.savePending(data);
+  } else {
+    data.index = this.index;
+    this.app.progress.saveResume(data);
+  }
 };
 
 GameScene.prototype.onHide = function () {
@@ -936,7 +950,13 @@ GameScene.prototype._undo = function () {
   }
   var op = this.undoStack.pop();
   if (op.snapshot) {
+    // 重开快照必须连同本局统计一起回滚：只恢复盘面会把计时/步数/失误
+    // 留在重开后的 0，撤销再通关就能刷出三爪。
     this.cells = op.snapshot.slice();
+    this.elapsed = op.elapsed || 0;
+    this.moves = op.moves || 0;
+    this.mistakes = op.mistakes || 0;
+    this.hintsUsed = op.hintsUsed || 0;
     this.popAt = {};
     this.markAt = {};
     this._applyGivens();
@@ -953,7 +973,8 @@ GameScene.prototype._undo = function () {
 /**
  * 重新开始：清空盘面并重置本局计时/步数/失误。
  * 已消耗的提示券不回退，hintsUsed 也保留，避免"提示后重开拿满分"。
- * 清盘前压入快照，误触后可用撤销恢复盘面。
+ * 清盘前压入完整快照（盘面 + 用时/步数/失误/提示），
+ * 误触后撤销会一并恢复，避免“重开 → 撤销 → 满爪”的统计回滚。
  */
 GameScene.prototype._restart = function () {
   if (this.solvedFlag) return;
@@ -967,7 +988,13 @@ GameScene.prototype._restart = function () {
   }
 
   if (has) {
-    this.undoStack.push({ snapshot: this.cells.slice() });
+    this.undoStack.push({
+      snapshot: this.cells.slice(),
+      elapsed: this.elapsed,
+      moves: this.moves,
+      mistakes: this.mistakes,
+      hintsUsed: this.hintsUsed
+    });
     if (this.undoStack.length > 300) this.undoStack.shift();
     this.app.progress.addErases();
   }
@@ -1228,15 +1255,16 @@ GameScene.prototype.onTouchEnd = function (x, y, isTap) {
   this.idleT = 0;
 
   if (hit.inCircleLoose(x, y, L.back, 4)) {
+    if (this.dailyMode) {
+      var hadProgress = this.moves > 0;
+      this._saveResume();
+      if (hadProgress) app.toast.show(copy.toastDailySaved);
+    }
     app.sm.pop();
     return;
   }
   if (hit.inCircleLoose(x, y, L.help, 4)) {
     app.sm.push('guide');
-    return;
-  }
-  if (hit.inCircleLoose(x, y, L.gear, 4)) {
-    app.toast.show(copy.toastGear);
     return;
   }
   for (var i = 0; i < L.tools.length; i++) {

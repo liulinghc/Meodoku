@@ -94,9 +94,13 @@ AchievementsScene.prototype._renderTop = function (r) {
     maxWidth: 30 * s
   });
 
-  r.text(format(copy.achievementsCount, app.achievements.count(), config.ACHIEVEMENTS.length), L.margin, L.summaryY, {
+  var claimable = app.achievements.claimableCount();
+  var summary = claimable > 0 ?
+    format(copy.achievementsClaimable, app.achievements.count(), config.ACHIEVEMENTS.length, claimable) :
+    format(copy.achievementsCount, app.achievements.count(), config.ACHIEVEMENTS.length);
+  r.text(summary, L.margin, L.summaryY, {
     size: th.font.small,
-    color: th.color.textSoft
+    color: claimable > 0 ? th.color.cta : th.color.textSoft
   });
 };
 

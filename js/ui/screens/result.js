@@ -120,6 +120,7 @@ ResultScene.prototype.render = function (r) {
   this._renderCat(r);
   this._renderTitle(r, info);
   this._renderPaws(r, info);
+  this._renderUnlocks(r, info);
   this._renderRewardBurst(r, info);
   this._renderStats(r, info);
   this._renderReward(r, info);
@@ -229,6 +230,53 @@ ResultScene.prototype._renderPaws = function (r, info) {
     });
     ctx.restore();
   }
+};
+
+/** 本局新解锁：猫咪 / 成就，只做一行摘要，不改变奖励与按钮 */
+ResultScene.prototype._unlockLabel = function (info) {
+  var cats = (info && info.newCats) || [];
+  var achs = (info && info.newAchievements) || [];
+  if (!cats.length && !achs.length) return '';
+
+  var catPart = '';
+  if (cats.length === 1 && cats[0] && cats[0].cat && cats[0].cat.name) {
+    catPart = format(copy.resultUnlockCatOne, cats[0].cat.name);
+  } else if (cats.length) {
+    catPart = format(copy.resultUnlockCats, cats.length);
+  }
+  var achPart = achs.length ? format(copy.resultUnlockAchievements, achs.length) : '';
+  if (catPart && achPart) return format(copy.resultUnlockBoth, catPart, achPart);
+  return catPart || achPart;
+};
+
+ResultScene.prototype._renderUnlocks = function (r, info) {
+  var label = this._unlockLabel(info);
+  if (!label) return;
+
+  var th = this.app.theme;
+  var s = this.app.layout.s;
+  var L = this.L;
+  // 评级文字落下后再出现，避免与数字滚动抢视线
+  var start = STAGE.paws + PAW_STEP * 2 + PAW_STAMP * 0.65 + 0.16;
+  var a = this._fade(start, 0.18);
+  if (a <= 0) return;
+
+  var ctx = r.ctx;
+  var fs = th.font.micro;
+  var tw = r.measure(label, fs, '700');
+  var iw = 10 * s;
+  var gap = 4 * s;
+  var x0 = (r.w - (iw + gap + tw)) / 2;
+
+  ctx.save();
+  ctx.globalAlpha = a;
+  draw.iconStar(r, x0 + iw / 2, L.unlockY, iw, th.color.gold);
+  r.text(label, x0 + iw + gap, L.unlockY, {
+    size: fs,
+    weight: '700',
+    color: th.color.cta
+  });
+  ctx.restore();
 };
 
 ResultScene.prototype._renderStats = function (r, info) {
