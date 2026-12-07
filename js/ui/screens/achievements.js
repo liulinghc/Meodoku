@@ -243,6 +243,7 @@ AchievementsScene.prototype.onTouchEnd = function (x, y, isTap) {
       if (res.ok) {
         this._spawnFlight(row.btn);
         app.metaRefresh();
+        app.audio.play('reward');
         app.toast.show(copy.toastAchievementClaimed);
       }
       return;

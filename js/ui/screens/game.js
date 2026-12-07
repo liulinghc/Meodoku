@@ -29,6 +29,13 @@ var POP_MS = 220;
 var FX_LIFE = 0.5;      // 放置反馈波纹时长（秒）
 var ERROR_SHAKE = 0.18; // 冲突时棋盘短震动时长（秒）
 
+var TOOL_DEF = {
+  undo: { icon: draw.iconUndo, label: copy.toolUndo },
+  restart: { icon: draw.iconRestart, label: copy.toolRestart },
+  exclude: { icon: draw.iconExclude, label: copy.toolExclude },
+  hint: { icon: draw.iconBulb, label: copy.toolHint }
+};
+
 function GameScene(app) {
   this.app = app;
   this.index = 1;
@@ -282,6 +289,8 @@ GameScene.prototype._renderTop = function (r) {
   var L = this.L;
 
   draw.iconCircle(r, L.back.cx, L.back.cy, L.back.r, th.color.card, draw.iconBack, 20 * s, th.color.text);
+  draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
+    draw.iconGear, 16 * s, th.color.text);
 
   r.circle(L.help.cx, L.help.cy, L.help.r, th.color.card);
   r.text(copy.guideHelpMark, L.help.cx, L.help.cy + 1, {
@@ -418,9 +427,10 @@ GameScene.prototype._renderBoard = function (r) {
   var n = this.n;
   var geom = L.geom;
 
-  // 冲突时整盘短促左右震动，幅度随时间衰减
+  // 冲突时整盘短促左右震动，幅度随时间衰减；降低动效时保持静止
+  var reduce = this.app.motionOff();
   var shakeX = 0;
-  if (this.shakeT > 0) {
+  if (this.shakeT > 0 && !reduce) {
     shakeX = Math.sin((ERROR_SHAKE - this.shakeT) * 90) * 3 * s * (this.shakeT / ERROR_SHAKE);
   }
 
@@ -446,7 +456,7 @@ GameScene.prototype._renderBoard = function (r) {
     var g = this.regions[i];
     var color = this._regionColor(g);
 
-    if (this.solvedFlag) {
+    if (this.solvedFlag && !reduce) {
       cy += Math.sin(this.celebrateT * 9 + i * 1.3) * 2 * s;
     }
 
@@ -466,7 +476,7 @@ GameScene.prototype._renderBoard = function (r) {
 
       // 通关时所有猫背后一圈金色呼吸光（压在内衬之上、猫头之下）
       if (this.solvedFlag) {
-        var hp = (Math.sin(this.celebrateT * 8 + i * 1.3) + 1) / 2;
+        var hp = reduce ? 0.5 : (Math.sin(this.celebrateT * 8 + i * 1.3) + 1) / 2;
         r.circle(cx, cy, rc.size * 0.50, draw.alpha(th.color.gold, 0.10 + 0.10 * hp));
         r.strokeCircle(cx, cy, rc.size * 0.46,
           draw.alpha(th.color.gold, 0.28 + 0.22 * hp), 2 * s);
@@ -512,7 +522,7 @@ GameScene.prototype._renderBoard = function (r) {
     }
 
     if (this.conflict[i]) {
-      var cp = (Math.sin(now / 110) + 1) / 2;
+      var cp = reduce ? 0.5 : (Math.sin(now / 110) + 1) / 2;
       r.roundRect(ax + 1.5 * s, ay + 1.5 * s, rc.size - 3 * s, rc.size - 3 * s,
         geom.radius, draw.alpha(th.color.conflict, 0.06 + 0.10 * cp));
       r.strokeRoundRect(ax + 1.5 * s, ay + 1.5 * s, rc.size - 3 * s, rc.size - 3 * s,
@@ -527,7 +537,7 @@ GameScene.prototype._renderBoard = function (r) {
 
 /** 通关时一道高光扫过棋盘中心，随后进入结算 */
 GameScene.prototype._renderCelebrateSweep = function (r, shakeX) {
-  if (this.celebrateT > 0.7) return;
+  if (this.app.motionOff() || this.celebrateT > 0.7) return;
   var th = this.app.theme;
   var s = this.app.layout.s;
   var L = this.L;
@@ -612,7 +622,7 @@ GameScene.prototype._renderFocus = function (r, shakeX) {
   var rc = this.app.layout.cellRect(geom, Math.floor(this.focus / this.n), this.focus % this.n);
   var ax = L.board.x + rc.x + shakeX;
   var ay = L.board.y + rc.y;
-  var pulse = (Math.sin(clock.now() / 320) + 1) / 2;
+  var pulse = this.app.motionOff() ? 0.65 : (Math.sin(clock.now() / 320) + 1) / 2;
 
   r.roundRect(ax - 1, ay - 1, rc.size + 2, rc.size + 2, geom.radius,
     draw.alpha(th.color.highlight, 0.30 + 0.28 * pulse));
@@ -673,12 +683,10 @@ GameScene.prototype._renderBand = function (r) {
   }
   r.ctx.globalAlpha = 1;
 
-  var icons = [draw.iconUndo, draw.iconRestart, draw.iconBulb];
-  var labels = [copy.toolUndo, copy.toolRestart, copy.toolHint];
-
   for (var i = 0; i < L.tools.length; i++) {
     var t = L.tools[i];
     var cap = t.capsule;
+    var def = TOOL_DEF[t.key];
 
     // 闲置一段时间后，提示胶囊柔和呼吸，提醒玩家可以求助
     if (t.key === 'hint' && this.hintGlowT > 0) {
@@ -692,31 +700,36 @@ GameScene.prototype._renderBand = function (r) {
 
     var iconSize = 20 * s;
     var gap = 6 * s;
-    var labelW = r.measure(labels[i], th.font.tool, '600');
+    var labelW = r.measure(def.label, th.font.tool, '600');
     var groupW = iconSize + gap + labelW;
     var gx = cap.x + (cap.w - groupW) / 2;
     var capMidY = cap.y + cap.h / 2;
-    icons[i](r, gx + iconSize / 2, capMidY, iconSize, th.color.text);
-    r.text(labels[i], gx + iconSize + gap, capMidY + 1, {
+    def.icon(r, gx + iconSize / 2, capMidY, iconSize, th.color.text);
+    r.text(def.label, gx + iconSize + gap, capMidY + 1, {
       size: th.font.tool,
       weight: '600',
       color: th.color.text,
       align: 'left'
     });
 
-    // 提示胶囊右上角：教学关显示“免”，其余显示剩余提示券
-    if (t.key === 'hint') {
+    // 提示/排除胶囊右上角：教学关显示“免”，其余显示券数或金币价格
+    if (t.key === 'hint' || t.key === 'exclude') {
       var free = this._freeHint();
       var tickets = this.app.progress.tickets();
+      var cost = config.EXCLUDE_COIN_COST;
+      var canPay = t.key === 'hint' ? (tickets > 0) : (this.app.progress.coins() >= cost);
+      var badgeText = free ? copy.hintFreeBadge :
+        (t.key === 'hint' ? String(Math.min(99, tickets)) : String(cost));
+      var active = free || canPay;
       var br = 9 * s;
       var bx = cap.x + cap.w - br - 1 * s;
       var by = cap.y + br;
-      r.circle(bx, by, br, free || tickets > 0 ? th.color.cta : th.color.bgSunken);
+      r.circle(bx, by, br, active ? th.color.cta : th.color.bgSunken);
       r.strokeCircle(bx, by, br, th.color.card, 1.5 * s);
-      r.text(free ? copy.hintFreeBadge : String(Math.min(99, tickets)), bx, by + 0.5, {
+      r.text(badgeText, bx, by + 0.5, {
         size: th.font.micro,
         weight: '700',
-        color: free || tickets > 0 ? th.color.textOnColor : th.color.textSoft,
+        color: active ? th.color.textOnColor : th.color.textSoft,
         align: 'center'
       });
     }
@@ -831,6 +844,7 @@ GameScene.prototype._recompute = function () {
     this.timeMs = Math.round(this.elapsed * 1000);
     this.hintsAtSolve = this.hintsUsed;
     this.settleDelay = config.RESULT_DELAY;
+    this.app.audio.play('win');
     this._settle();
   } else if (!res.solved) {
     this.solvedFlag = false;
@@ -894,6 +908,7 @@ GameScene.prototype._cycle = function (i) {
   this.idleT = 0;
   this.hintGlowT = 0;
   if (this.givenSet[i]) {
+    this.app.audio.play('tap');
     this.app.toast.show(copy.toastGivenLocked);
     return;
   }
@@ -909,13 +924,19 @@ GameScene.prototype._cycle = function (i) {
     if (this.conflict[i]) {
       this.shakeT = ERROR_SHAKE;
       this.fx.push({ i: i, kind: 'bad', t: 0 });
+      this.app.audio.play('conflict');
       // 前 5 关的第一次冲突优先给“不会失败”的安抚；之后恢复具体原因
       var msg = tutorial.isMerciful(this.index, this.dailyMode) && this.mistakes <= 1 ?
         copy.toastMistakeSafe : this._conflictReason(i);
       this.app.toast.show(msg);
     } else {
       this.fx.push({ i: i, kind: 'ok', t: 0 });
+      this.app.audio.play('place');
     }
+  } else if (next === MARK) {
+    this.app.audio.play('mark');
+  } else {
+    this.app.audio.play('clear');
   }
 
   this._saveResume();
@@ -949,7 +970,20 @@ GameScene.prototype._undo = function () {
     return;
   }
   var op = this.undoStack.pop();
-  if (op.snapshot) {
+  if (op.marks) {
+    // 自动排除是一组标记，撤销必须整组回退，不能只清掉最后一格。
+    var cleared = 0;
+    for (var m = 0; m < op.marks.length; m++) {
+      var mi = op.marks[m];
+      if (this.cells[mi] !== MARK) continue;
+      this.cells[mi] = EMPTY;
+      delete this.markAt[mi];
+      cleared++;
+    }
+    this.app.progress.addUndos();
+    this.app.audio.play(cleared ? 'clear' : 'tap');
+    this._recompute();
+  } else if (op.snapshot) {
     // 重开快照必须连同本局统计一起回滚：只恢复盘面会把计时/步数/失误
     // 留在重开后的 0，撤销再通关就能刷出三爪。
     this.cells = op.snapshot.slice();
@@ -961,11 +995,13 @@ GameScene.prototype._undo = function () {
     this.markAt = {};
     this._applyGivens();
     this.app.progress.addUndos();
+    this.app.audio.play('clear');
     this._recompute();
   } else {
     this._apply(op.i, op.prev, true);
     this._applyGivens();
     this.app.progress.addUndos();
+    this.app.audio.play('clear');
   }
   this._saveResume();
 };
@@ -1012,6 +1048,7 @@ GameScene.prototype._restart = function () {
   this._recompute();
   this._saveResume();
 
+  this.app.audio.play('tap');
   this.app.toast.show(copy.toastRestarted);
 };
 
@@ -1118,6 +1155,7 @@ GameScene.prototype._hint = function () {
   this.hintsUsed++;
   this.app.progress.addHints(1);
   this._apply(idx, CAT);
+  this.app.audio.play('hint');
   this._saveResume();
 
   if (!this.solvedFlag) {
@@ -1125,6 +1163,89 @@ GameScene.prototype._hint = function () {
     else if (paid === 'ticket') this.app.toast.show(copy.toastHintTicket);
     else this.app.toast.show(format(copy.toastHintCoin, config.HINT_COIN_COST));
   }
+};
+
+/**
+ * 当前盘面上由“已有猫”直接排除的空格：
+ * 同行/列/区已有猫，或与猫八邻域相邻。只按规则推导，不读关卡答案。
+ */
+GameScene.prototype._excludableCells = function () {
+  var n = this.n;
+  var hasRow = [];
+  var hasCol = [];
+  var hasRegion = [];
+  var i;
+  for (i = 0; i < this.cells.length; i++) {
+    if (this.cells[i] !== CAT) continue;
+    hasRow[Math.floor(i / n)] = true;
+    hasCol[i % n] = true;
+    hasRegion[this.regions[i]] = true;
+  }
+
+  var out = [];
+  for (i = 0; i < this.cells.length; i++) {
+    if (this.cells[i] !== EMPTY) continue;
+    var r = Math.floor(i / n);
+    var c = i % n;
+    var blocked = !!(hasRow[r] || hasCol[c] || hasRegion[this.regions[i]]);
+    if (!blocked) {
+      for (var dr = -1; dr <= 1 && !blocked; dr++) {
+        for (var dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          var rr = r + dr;
+          var cc = c + dc;
+          if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+          if (this.cells[rr * n + cc] === CAT) { blocked = true; break; }
+        }
+      }
+    }
+    if (blocked) out.push(i);
+  }
+  return out;
+};
+
+/**
+ * 第二提示：自动排除。把当前能确定是空格的格子一次性打叉，
+ * 整组写入撤销栈；前 10 关教学免费，其余按 EXCLUDE_COIN_COST 扣金币。
+ */
+GameScene.prototype._exclude = function () {
+  if (this.solvedFlag) return;
+  this.idleT = 0;
+  this.hintGlowT = 0;
+
+  var marks = this._excludableCells();
+  if (!marks.length) {
+    this.app.audio.play('tap');
+    this.app.toast.show(copy.toastNoExcludeCell);
+    return;
+  }
+
+  var free = this._freeHint();
+  if (!free) {
+    if (this.app.progress.coins() < config.EXCLUDE_COIN_COST) {
+      this.app.audio.play('tap');
+      this.app.toast.show(copy.toastNoExcludeRes);
+      return;
+    }
+    this.app.progress.spendCoins(config.EXCLUDE_COIN_COST);
+  }
+
+  this.hintsUsed++;
+  this.app.progress.addHints(1);
+  var now = clock.now();
+  for (var k = 0; k < marks.length; k++) {
+    this.cells[marks[k]] = MARK;
+    this.markAt[marks[k]] = now + k * 26;
+    delete this.popAt[marks[k]];
+  }
+  this.undoStack.push({ marks: marks.slice() });
+  if (this.undoStack.length > 300) this.undoStack.shift();
+  this.app.audio.play('exclude');
+  this._saveResume();
+
+  this.app.toast.show(free ?
+    format(copy.toastExcludeFree, marks.length) :
+    format(copy.toastExcludeCoin, config.EXCLUDE_COIN_COST, marks.length));
 };
 
 /* ---------------- 结算 ---------------- */
@@ -1255,15 +1376,36 @@ GameScene.prototype.onTouchEnd = function (x, y, isTap) {
   this.idleT = 0;
 
   if (hit.inCircleLoose(x, y, L.back, 4)) {
-    if (this.dailyMode) {
-      var hadProgress = this.moves > 0;
-      this._saveResume();
-      if (hadProgress) app.toast.show(copy.toastDailySaved);
+    app.audio.play('tap');
+    // 每日挑战有进度时先确认，避免误触丢掉当天盘面；
+    // 确认后仍走同一套 pending 保存与提示，不改奖励逻辑。
+    if (this.dailyMode && this.moves > 0 && !this.solvedFlag) {
+      var game = this;
+      app.sm.push('confirm', {
+        title: copy.dailyExitTitle,
+        body1: copy.dailyExitBody1,
+        body2: copy.dailyExitBody2,
+        cancelText: copy.dailyExitCancel,
+        okText: copy.dailyExitOk,
+        onOk: function () {
+          game._saveResume();
+          app.toast.show(copy.toastDailySaved);
+          if (app.sm.top() === game) app.sm.pop();
+        }
+      });
+      return;
     }
+    if (this.dailyMode) this._saveResume();
     app.sm.pop();
     return;
   }
+  if (hit.inCircleLoose(x, y, L.gear, 4)) {
+    app.audio.play('tap');
+    app.sm.push('settings');
+    return;
+  }
   if (hit.inCircleLoose(x, y, L.help, 4)) {
+    app.audio.play('tap');
     app.sm.push('guide');
     return;
   }
@@ -1273,6 +1415,7 @@ GameScene.prototype.onTouchEnd = function (x, y, isTap) {
     if (onTool) {
       if (t.key === 'undo') this._undo();
       else if (t.key === 'restart') this._restart();
+      else if (t.key === 'exclude') this._exclude();
       else this._hint();
       return;
     }
@@ -1289,6 +1432,7 @@ GameScene.prototype._dismissCoach = function () {
   this.app.progress.markCoachSeen(this.coach.id);
   this.coach = null;
   this.idleT = 0;
+  this.app.audio.play('tap');
 };
 
 function parseRegions(rows, n) {

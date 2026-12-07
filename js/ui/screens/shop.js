@@ -290,6 +290,7 @@ ShopScene.prototype.onTouchEnd = function (x, y, isTap) {
     }
 
     this._spawnFlight(row.btn);
+    app.audio.play('reward');
     if (item.type === 'ticket') {
       app.toast.show(format(copy.toastBoughtTicket, item.amount));
     } else if (item.type === 'makeup') {

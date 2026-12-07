@@ -51,6 +51,7 @@ ResultScene.prototype.enter = function (params) {
 
   var w = this.app.env.width;
   var theme = this.app.theme;
+  if (this.app.motionOff()) return;
   for (var i = 0; i < PARTICLE_COUNT; i++) {
     var near = i >= PARTICLE_FAR;
     var color = theme.region[i % theme.region.length];
@@ -84,6 +85,7 @@ ResultScene.prototype.update = function (dt) {
 
 /** 单个入场阶段：k 为 0→1，a 为透明度，dy 为自下而上的位移 */
 ResultScene.prototype._stage = function (name) {
+  if (this.app.motionOff()) return { k: 1, a: 1, dy: 0, ease: 1 };
   var delay = STAGE[name];
   if (delay === undefined) delay = 0;
   var k = clamp01((this.t - delay) / STAGE_IN);
@@ -93,11 +95,13 @@ ResultScene.prototype._stage = function (name) {
 
 /** 从 start 开始、持续 dur 的局部淡入进度 */
 ResultScene.prototype._fade = function (start, dur) {
+  if (this.app.motionOff()) return 1;
   return clamp01((this.t - start) / dur);
 };
 
 /** 第 i 枚猫爪的盖章进度，0 表示尚未落下 */
 ResultScene.prototype._pawK = function (i) {
+  if (this.app.motionOff()) return 1;
   return clamp01((this.t - STAGE.paws - i * PAW_STEP) / PAW_STAMP);
 };
 
@@ -134,7 +138,7 @@ ResultScene.prototype._renderCat = function (r) {
   var st = this._stage('cat');
   if (st.a <= 0) return;
 
-  var bob = Math.sin(this.t * 1.8) * 2 * s;
+  var bob = this.app.motionOff() ? 0 : Math.sin(this.t * 1.8) * 2 * s;
   var cat = this.app.collection.equippedCat();
   var ctx = r.ctx;
 
@@ -414,7 +418,7 @@ ResultScene.prototype._renderBestRibbon = function (r, info, stageAlpha) {
 
 /** 金币奖励放射：只在奖励条出现后的半秒内绘制一次 */
 ResultScene.prototype._renderRewardBurst = function (r, info) {
-  if (!this._hasReward(info)) return;
+  if (this.app.motionOff() || !this._hasReward(info)) return;
 
   var th = this.app.theme;
   var s = this.app.layout.s;

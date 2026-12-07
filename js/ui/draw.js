@@ -908,19 +908,25 @@ function iconBack(r, cx, cy, size, color) {
 
 function iconGear(r, cx, cy, size, color) {
   var ctx = r.ctx;
-  var r1 = size * 0.26;
-  var r2 = size * 0.40;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.5, size * 0.09);
-  ctx.lineCap = 'round';
+  var body = size * 0.21;
+  var toothW = size * 0.15;
+  var toothH = size * 0.14;
+  var toothR = size * 0.31;
+
+  // 齿块：围绕中心环均匀排布，比放射线更像齿轮
+  ctx.save();
+  ctx.fillStyle = color;
   for (var i = 0; i < 8; i++) {
-    var a = (Math.PI * 2 / 8) * i + Math.PI / 8;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
-    ctx.stroke();
+    var a = (Math.PI * 2 / 8) * i;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * toothR, cy + Math.sin(a) * toothR);
+    ctx.rotate(a);
+    ctx.fillRect(-toothW / 2, -toothH / 2, toothW, toothH);
+    ctx.restore();
   }
-  r.strokeCircle(cx, cy, size * 0.20, color, Math.max(1.5, size * 0.09));
+  ctx.restore();
+
+  r.strokeCircle(cx, cy, body, color, Math.max(1.5, size * 0.14));
 }
 
 function iconUndo(r, cx, cy, size, color) {
@@ -1005,6 +1011,99 @@ function iconBulb(r, cx, cy, size, color) {
   ctx.moveTo(cx - rad * 0.45, cy + size * 0.26);
   ctx.lineTo(cx + rad * 0.45, cy + size * 0.26);
   ctx.stroke();
+}
+
+/** 排除：四格棋盘，其中一格打叉 */
+function iconExclude(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var u = size * 0.5;
+  var d = u * 0.72;
+  var lw = Math.max(1.4, size * 0.07);
+  r.strokeRoundRect(cx - d / 2, cy - d / 2, d, d, u * 0.16, color, lw);
+  r.line(cx, cy - d / 2, cx, cy + d / 2, color, lw);
+  r.line(cx - d / 2, cy, cx + d / 2, cy, color, lw);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.6, size * 0.085);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx + d * 0.12, cy + d * 0.12);
+  ctx.lineTo(cx + d * 0.36, cy + d * 0.36);
+  ctx.moveTo(cx + d * 0.36, cy + d * 0.12);
+  ctx.lineTo(cx + d * 0.12, cy + d * 0.36);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 音效：小喇叭 + 两道柔和声波 */
+function iconSound(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var u = size * 0.5;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx - u * 0.42, cy - u * 0.15);
+  ctx.lineTo(cx - u * 0.14, cy - u * 0.15);
+  ctx.lineTo(cx + u * 0.06, cy - u * 0.40);
+  ctx.lineTo(cx + u * 0.06, cy + u * 0.40);
+  ctx.lineTo(cx - u * 0.14, cy + u * 0.15);
+  ctx.lineTo(cx - u * 0.42, cy + u * 0.15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.5, size * 0.075);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx + u * 0.06, cy, u * 0.24, -0.72, 0.72);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx + u * 0.06, cy, u * 0.45, -0.68, 0.68);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 降低动效：三条速度线 + 一颗安静的小圆点 */
+function iconMotion(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var u = size * 0.5;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.6, size * 0.085);
+  ctx.lineCap = 'round';
+  for (var i = 0; i < 3; i++) {
+    var y = cy - u * 0.26 + i * u * 0.26;
+    var len = u * (0.62 - i * 0.10);
+    ctx.beginPath();
+    ctx.moveTo(cx - u * 0.42, y);
+    ctx.lineTo(cx - u * 0.42 + len, y);
+    ctx.stroke();
+  }
+  r.circle(cx + u * 0.30, cy, u * 0.13, color);
+  ctx.restore();
+}
+
+/** 左手工具栏：一排按钮 + 左上箭头，表示整体镜像 */
+function iconLeftHand(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var u = size * 0.5;
+  r.strokeRoundRect(cx - u * 0.42, cy - u * 0.30, u * 0.84, u * 0.34,
+    u * 0.11, color, Math.max(1.5, size * 0.075));
+  for (var i = 0; i < 3; i++) {
+    r.circle(cx - u * 0.24 + i * u * 0.24, cy - u * 0.13, u * 0.035, color);
+  }
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.5, size * 0.075);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx + u * 0.22, cy + u * 0.30);
+  ctx.lineTo(cx - u * 0.20, cy + u * 0.30);
+  ctx.moveTo(cx - u * 0.20, cy + u * 0.30);
+  ctx.lineTo(cx - u * 0.08, cy + u * 0.19);
+  ctx.moveTo(cx - u * 0.20, cy + u * 0.30);
+  ctx.lineTo(cx - u * 0.08, cy + u * 0.41);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function iconPaw(r, cx, cy, size, color) {
@@ -1246,6 +1345,10 @@ module.exports = {
   iconRestart: iconRestart,
   iconEraser: iconEraser,
   iconBulb: iconBulb,
+  iconExclude: iconExclude,
+  iconSound: iconSound,
+  iconMotion: iconMotion,
+  iconLeftHand: iconLeftHand,
   iconCalendar: iconCalendar,
   iconClock: iconClock,
   iconTicket: iconTicket,

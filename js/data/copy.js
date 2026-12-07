@@ -42,6 +42,7 @@ module.exports = {
 
   toolUndo: '撤销',
   toolRestart: '重开',
+  toolExclude: '排除',
   toolHint: '提示',
 
   tagline: '点一下打叉 · 再点放猫 · 再点清空',
@@ -57,8 +58,8 @@ module.exports = {
   guideTap3: '再点：清空这一格',
   guideEmptyMark: '空',
   guideTipTitle: '卡住了？',
-  guideTipLine1: '底部工具：撤销 / 重开 / 提示。',
-  guideTipLine2: '提示会直接放下一只正确的猫。',
+  guideTipLine1: '底部工具：撤销 / 重开 / 排除 / 提示。',
+  guideTipLine2: '排除标出确定空格，提示直接放一只正确的猫。',
   guideGuardTitle: '新手保护',
   guideGuardLine1: '前 5 关不会失败，放心试。',
   guideGuardLine2: '前 10 关提示免费，不花券和金币。',
@@ -139,6 +140,10 @@ module.exports = {
   toastHintFree: '教学提示 · 已放下一只猫',
   toastNoHintRes: '提示券不足，金币也不够',
   toastNoHintCell: '先处理盘面冲突，再用提示',
+  toastExcludeFree: '教学排除 · 已标出 %d 个确定空格',
+  toastExcludeCoin: '金币 -%d · 已标出 %d 个确定空格',
+  toastNoExcludeRes: '金币不足，无法使用排除',
+  toastNoExcludeCell: '暂时没有可以排除的格子',
   toastGivenLocked: '带小锁的猫不能移动',
   toastMistakeSafe: '没关系，前 5 关不会失败，改一改继续',
   toastIdleHint: '卡住了？可以点下面的「提示」',
@@ -312,6 +317,28 @@ module.exports = {
     'skin-sakura': { name: '樱花棋盘', desc: '区域色板 · 棋盘皮肤' },
     'skin-night': { name: '夜空棋盘', desc: '区域色板 · 棋盘皮肤' }
   },
+
+  // S7 设置
+  settingsTitle: '设置',
+  settingsPrefs: '偏好',
+  settingsSound: '音效',
+  settingsSoundSub: '轻触、落猫与通关提示音',
+  settingsMotion: '降低动效',
+  settingsMotionSub: '减少弹跳、震动与彩纸',
+  settingsLeftHand: '左手工具栏',
+  settingsLeftHandSub: '底部按钮左右镜像',
+  settingsHelp: '玩法说明',
+  settingsHelpSub: '再看一遍怎么玩',
+  settingsAbout: '关于喵喵迷阵',
+  settingsAboutLine1: '离线可玩 · 进度只保存在本机',
+  settingsAboutLine2: '无账号 · 无广告 · 不收集个人信息',
+
+  // 每日挑战退出确认
+  dailyExitTitle: '先回去吗？',
+  dailyExitBody1: '这局每日挑战的进度会保存，',
+  dailyExitBody2: '下次可以从「每日挑战」继续。',
+  dailyExitCancel: '继续挑战',
+  dailyExitOk: '保存并退出',
 
   version: 'v%s · %s'
 };

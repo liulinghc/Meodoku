@@ -348,6 +348,7 @@ AlbumScene.prototype.onTouchEnd = function (x, y, isTap) {
         var res = app.collection.craft(cat.id);
         if (res.ok) {
           app.metaRefresh();
+          app.audio.play('reward');
           app.toast.show(format(copy.toastCatCrafted, cat.name));
         } else {
           app.toast.show(copy.toastFragmentsShort);

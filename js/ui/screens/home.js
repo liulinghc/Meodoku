@@ -35,6 +35,11 @@ HomeScene.prototype.enter = function () {
 
 HomeScene.prototype.update = function (dt) {
   this.t += dt;
+  if (this.app.motionOff()) {
+    this.parX = 0;
+    this.parY = 0;
+    return;
+  }
   // 触摸视差缓动跟随，松手后回正
   var k = Math.min(1, dt * 12);
   this.parX += (this.parTX - this.parX) * k;
@@ -43,11 +48,13 @@ HomeScene.prototype.update = function (dt) {
 
 /** 入场进度：0 未开始，1 结束（三次方缓出，只做视觉不锁输入） */
 HomeScene.prototype._intro = function (delay) {
+  if (this.app.motionOff()) return { p: 1, e: 1 };
   var p = Math.min(1, Math.max(0, (this.t - delay) / INTRO.dur));
   return { p: p, e: 1 - Math.pow(1 - p, 3) };
 };
 
 HomeScene.prototype._parallaxTo = function (x, y) {
+  if (this.app.motionOff()) return;
   var L = this.L || this.app.layout.home();
   var d = L.deco.parallax;
   var nx = (x / this.app.layout.w - 0.5) * 2;
@@ -140,6 +147,10 @@ HomeScene.prototype._renderTop = function (r) {
     color: th.color.text
   });
 
+  // 设置
+  draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
+    draw.iconGear, 19 * s, th.color.text);
+
   // 玩法说明
   r.circle(L.help.cx, L.help.cy, L.help.r, th.color.card);
   r.text(copy.guideHelpMark, L.help.cx, L.help.cy + 1, {
@@ -213,7 +224,7 @@ HomeScene.prototype._renderCat = function (r) {
   var par = L.deco.parallax;
   var cx = st.cx + this.parX * par.stage;
   var cy = st.cy + this.parY * par.stage;
-  var bob = Math.sin(this.t * 1.7) * 3 * s;
+  var bob = this.app.motionOff() ? 0 : Math.sin(this.t * 1.7) * 3 * s;
   var intro = this._intro(INTRO.stage);
   var scale = 0.86 + 0.14 * intro.e + Math.sin(intro.p * Math.PI) * 0.025;
 
@@ -390,6 +401,10 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
   }
   if (hit.inCircleLoose(x, y, L.checkin)) {
     app.sm.push('checkin');
+    return;
+  }
+  if (hit.inCircleLoose(x, y, L.gear)) {
+    app.sm.push('settings');
     return;
   }
   if (hit.inCircleLoose(x, y, L.help)) {

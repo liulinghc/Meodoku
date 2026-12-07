@@ -11,7 +11,7 @@
  *   # 也可直接指定场景：preview/index.html?scene=map | ?scene=game&level=12
  *   # 大棋盘/后期关卡：?scene=game&level=300&unlock=1（仅预览放开解锁）
  *   # 对局演示：&demo=marks | conflict | solve | win
- *   # 玩法说明：?scene=guide；S5 页面：?scene=daily | checkin | album | achievements | shop
+ *   # 玩法说明：?scene=guide；子页面：?scene=daily | checkin | album | achievements | shop | settings
  *
  * 注意：这是近似环境（尺寸固定 375×812、DPR=2），
  * 最终效果以微信开发者工具/真机为准。
@@ -166,7 +166,30 @@ var RUNTIME = String.raw`
     onError: function (fn) { handlers.error = fn; },
     onUnhandledRejection: function (fn) { handlers.rejection = fn; },
     onMemoryWarning: function (fn) { handlers.memory = fn; },
-    vibrateShort: function () {}
+    vibrateShort: function () {},
+    // 预览专用音效桩：普通 HTMLAudio，路径相对 preview/ 回到项目根。
+    createInnerAudioContext: function () {
+      var el = null;
+      var api = {
+        src: '', volume: 1, autoplay: false, loop: false, obeyMuteSwitch: true,
+        play: function () {
+          if (!api.src) return;
+          if (!el) el = new Audio();
+          el.src = api.src.indexOf('assets/') === 0 ? '../' + api.src : api.src;
+          el.volume = api.volume;
+          el.play().catch(function () {});
+        },
+        stop: function () {
+          if (!el) return;
+          el.pause();
+          try { el.currentTime = 0; } catch (e) {}
+        },
+        destroy: function () { api.stop(); el = null; },
+        onError: function (fn) { api._onError = fn; },
+        onEnded: function (fn) { api._onEnded = fn; }
+      };
+      return api;
+    }
   };
 
   function point(clientX, clientY) {
@@ -241,7 +264,7 @@ var RUNTIME = String.raw`
     }
   } else if (app && scene === 'guide') {
     if (!app.sm.top() || app.sm.top().sceneName !== 'guide') app.sm.push('guide');
-  } else if (app && /^(daily|checkin|album|achievements|shop)$/.test(scene || '')) {
+  } else if (app && /^(daily|checkin|album|achievements|shop|settings)$/.test(scene || '')) {
     // 图鉴预览：?scene=album&demo=all 解锁全部 16 只猫，方便检查猫头差异
     if (scene === 'album' && q.get('demo') === 'all') {
       var catList = load('js/data/cats.js').all;

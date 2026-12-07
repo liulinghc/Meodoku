@@ -10,6 +10,7 @@ var Input = require('./platform/input');
 var SceneManager = require('./core/scene-manager');
 var Ticker = require('./core/ticker');
 var lifecycle = require('./platform/lifecycle');
+var Audio = require('./platform/audio');
 var clock = require('./core/clock');
 var logger = require('./core/logger');
 
@@ -20,6 +21,7 @@ var Signin = require('./services/signin');
 var Collection = require('./services/collection');
 var Achievements = require('./services/achievements');
 var Shop = require('./services/shop');
+var settings = require('./services/settings');
 
 var Toast = require('./ui/widgets/toast');
 var TouchFx = require('./ui/widgets/touch-fx');
@@ -36,6 +38,8 @@ var CheckinScene = require('./ui/screens/checkin');
 var AlbumScene = require('./ui/screens/album');
 var AchievementsScene = require('./ui/screens/achievements');
 var ShopScene = require('./ui/screens/shop');
+var SettingsScene = require('./ui/screens/settings');
+var ConfirmScene = require('./ui/screens/confirm');
 
 function App() {
   this.env = envMod.read();
@@ -48,6 +52,7 @@ function App() {
 
   this.save = new Save();
   this.save.load();
+  this.audio = new Audio();
   this.progress = new Progress(this.save);
   this.collection = new Collection(this.progress);
   this.daily = new Daily(this.progress);
@@ -55,6 +60,7 @@ function App() {
   this.achievements = new Achievements(this.progress, this.collection);
   this.shop = new Shop(this.progress);
   this.applySkin();
+  this.applySettings();
 
   this.toast = new Toast(this);
   this.touchFx = new TouchFx(this);
@@ -83,6 +89,20 @@ App.prototype._register = function () {
   this.sm.register('album', function (app) { return new AlbumScene(app); });
   this.sm.register('achievements', function (app) { return new AchievementsScene(app); });
   this.sm.register('shop', function (app) { return new ShopScene(app); });
+  this.sm.register('settings', function (app) { return new SettingsScene(app); });
+  this.sm.register('confirm', function (app) { return new ConfirmScene(app); });
+};
+
+/** 设置变更后立即生效：音效开关 + 左手工具栏。 */
+App.prototype.applySettings = function () {
+  if (!this.audio) return;
+  this.audio.setEnabled(settings.get(this.save, 'sound'));
+  if (this.layout) this.layout.leftHand = !!settings.get(this.save, 'leftHand');
+};
+
+/** 降低动效开启时，装饰动画与场景转场直接走完成态。 */
+App.prototype.motionOff = function () {
+  return !!settings.get(this.save, 'reduceMotion');
 };
 
 /** 立即应用当前棋盘皮肤 */
@@ -110,6 +130,7 @@ App.prototype.start = function () {
   lifecycle.bind({
     onHide: function () {
       self.sm.onHide();
+      self.audio.stopAll();
       self.save.flushHard();
     },
     onShow: function () {
@@ -144,7 +165,7 @@ App.prototype.render = function () {
   // 先铺底色：场景在转场时是半透明的，不能透出上一帧
   r.fill(this.theme.color.bg);
 
-  var p = this.transition.progress();
+  var p = this.motionOff() ? 1 : this.transition.progress();
   if (p < 1) {
     var s = 0.985 + 0.015 * p;
     r.save();

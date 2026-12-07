@@ -16,6 +16,8 @@ function Layout(env) {
   this.safeBottom = env.safeBottom;
   this.menu = env.menu || null;
   this.s = clamp(env.width / BASE_W, 0.9, 1.15);
+  // 由 app.applySettings() 同步；只影响工具排列，不改其它坐标。
+  this.leftHand = false;
 }
 
 Layout.prototype.sp = function (v) { return v * this.s; };
@@ -101,14 +103,17 @@ Layout.prototype.game = function (n) {
   var boardY = availTop + Math.max(0, (availBottom - availTop - size) / 2);
   var boardX = (w - size) / 2;
 
-  // 底部工具胶囊：三等分排开，保留 cx/cy/r 以兼容旧输入测试
-  var toolGap = 8 * s;
-  var toolW = (w - 2 * margin - toolGap * 2) / 3;
+  // 底部工具胶囊：四等分排开；左手模式整体左右镜像。
+  // 保留 cx/cy/r 以兼容基于圆心的旧测试。
+  var toolGap = 7 * s;
+  var toolW = (w - 2 * margin - toolGap * 3) / 4;
   var toolH = (short ? 38 : 42) * s;
   var toolY = bandY + (short ? 28 : 30) * s;
-  var toolKeys = ['undo', 'restart', 'hint'];
+  var toolKeys = this.leftHand ?
+    ['hint', 'exclude', 'restart', 'undo'] :
+    ['undo', 'restart', 'exclude', 'hint'];
   var tools = [];
-  for (var ti = 0; ti < 3; ti++) {
+  for (var ti = 0; ti < toolKeys.length; ti++) {
     var tx = margin + ti * (toolW + toolGap);
     tools.push({
       key: toolKeys[ti],
@@ -126,6 +131,7 @@ Layout.prototype.game = function (n) {
     topBar: { x: margin, y: topY, w: w - 2 * margin, h: topH },
     back: { cx: margin + 22 * s, cy: topY + topH / 2, r: 22 * s },
     help: { cx: w - margin - 22 * s, cy: topY + topH / 2, r: 22 * s },
+    gear: { cx: w - margin - 68 * s, cy: topY + topH / 2, r: 18 * s },
     hud: {
       y: hudY, h: hudH, gap: hudGap,
       progress: { x: margin, y: hudY, w: hudW, h: hudH },
@@ -184,6 +190,7 @@ Layout.prototype.home = function () {
     margin: margin,
     topBar: { y: topY, h: topH },
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
+    gear: { cx: w - margin - 106 * s, cy: topY + 16 * s, r: 18 * s },
     help: { cx: w - margin - 62 * s, cy: topY + 16 * s, r: 18 * s },
     checkin: { cx: w - margin - 18 * s, cy: topY + 16 * s, r: 18 * s },
     titleY: titleY,
@@ -285,6 +292,111 @@ Layout.prototype.coach = function () {
     cta: { x: x + pad, y: y + cardH - pad - btnH, w: cardW - 2 * pad, h: btnH }
   };
 };;
+
+/* ---------------- 设置 ---------------- */
+
+Layout.prototype.settings = function () {
+  var s = this.s;
+  var w = this.w;
+  var h = this.h;
+  var margin = 16 * s;
+  var topY = this.topInset();
+  var topH = 48 * s;
+  var pad = 12 * s;
+
+  var cardW = w - 2 * margin;
+  var rowH = 58 * s;
+  var headerH = 32 * s;
+  var prefsH = pad * 2 + headerH + rowH * 3;
+  var card = { x: margin, y: topY + topH + 2 * s, w: cardW, h: prefsH };
+
+  var rows = [];
+  var labels = ['sound', 'reduceMotion', 'leftHand'];
+  for (var i = 0; i < labels.length; i++) {
+    var ry = card.y + pad + headerH + i * rowH;
+    rows.push({
+      key: labels[i],
+      x: card.x + pad,
+      y: ry,
+      w: cardW - pad * 2,
+      h: rowH,
+      icon: { cx: card.x + pad + 17 * s, cy: ry + rowH / 2, r: 17 * s },
+      labelX: card.x + pad + 44 * s,
+      labelY: ry + rowH * 0.36,
+      subY: ry + rowH * 0.72,
+      toggle: {
+        x: card.x + cardW - pad - 44 * s,
+        y: ry + (rowH - 24 * s) / 2,
+        w: 44 * s,
+        h: 24 * s
+      }
+    });
+  }
+
+  var helpY = card.y + card.h + 10 * s;
+  var helpH = 52 * s;
+  var aboutY = helpY + helpH + 10 * s;
+  var aboutH = 76 * s;
+
+  return {
+    s: s,
+    margin: margin,
+    topBar: { y: topY, h: topH },
+    back: { cx: margin + 18 * s, cy: topY + topH / 2, r: 18 * s },
+    titleY: topY + topH / 2,
+    card: card,
+    pad: pad,
+    headerY: card.y + pad + 16 * s,
+    rows: rows,
+    help: {
+      x: margin, y: helpY, w: cardW, h: helpH,
+      icon: { cx: margin + pad + 17 * s, cy: helpY + helpH / 2, r: 17 * s },
+      labelX: margin + pad + 44 * s,
+      labelY: helpY + helpH / 2,
+      chevron: { cx: margin + cardW - pad - 8 * s, cy: helpY + helpH / 2 }
+    },
+    about: {
+      x: margin, y: aboutY, w: cardW, h: aboutH,
+      titleY: aboutY + 24 * s,
+      lineY: aboutY + 48 * s,
+      line2Y: aboutY + 65 * s
+    },
+    footerY: Math.min(h - this.safeBottom - 16 * s, aboutY + aboutH + 30 * s)
+  };
+};
+
+/* ---------------- 确认弹窗 ---------------- */
+
+Layout.prototype.confirm = function () {
+  var s = this.s;
+  var w = this.w;
+  var h = this.h;
+  var margin = 32 * s;
+  var pad = 20 * s;
+  var cardW = Math.min(w - 2 * margin, 326 * s);
+  var cardH = 218 * s;
+  var x = (w - cardW) / 2;
+  var y = Math.max(this.topInset() + 16 * s,
+    h * 0.5 - cardH * 0.56);
+  var btnH = 44 * s;
+  var gap = 10 * s;
+  var contentW = cardW - 2 * pad;
+  var btnW = (contentW - gap) / 2;
+  var btnY = y + cardH - pad - btnH;
+
+  return {
+    card: { x: x, y: y, w: cardW, h: cardH },
+    titleY: y + 36 * s,
+    body: {
+      x: x + pad,
+      y: y + 66 * s,
+      w: contentW,
+      lineH: 22 * s
+    },
+    cancel: { x: x + pad, y: btnY, w: btnW, h: btnH },
+    ok: { x: x + pad + btnW + gap, y: btnY, w: btnW, h: btnH }
+  };
+};
 
 /* ---------------- 结算界面 ---------------- */
 

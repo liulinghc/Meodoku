@@ -13,6 +13,10 @@ function TouchFx(app) {
 }
 
 TouchFx.prototype.start = function (x, y) {
+  if (this.app.motionOff && this.app.motionOff()) {
+    this.life = 0;
+    return;
+  }
   this.x = x;
   this.y = y;
   this.t = 0;

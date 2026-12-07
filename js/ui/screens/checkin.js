@@ -352,6 +352,7 @@ CheckinScene.prototype.onTouchEnd = function (x, y, isTap) {
       if (mr.ok) {
         this.stampAt = this.t;
         app.metaRefresh();
+        app.audio.play('reward');
         app.toast.show(copy.toastMakeupDone);
       } else if (mr.reason === 'guarded') {
         app.toast.show(copy.toastTimeGuarded);
@@ -378,6 +379,7 @@ CheckinScene.prototype.onTouchEnd = function (x, y, isTap) {
     if (res.ok) {
       this.stampAt = this.t;
       app.metaRefresh();
+      app.audio.play('reward');
       app.toast.show(copy.toastCheckinDone);
     } else if (res.reason === 'guarded') {
       app.toast.show(copy.toastTimeGuarded);

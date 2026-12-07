@@ -71,6 +71,10 @@ SceneManager.prototype.onTouchMove = function (x, y, dx, dy) {
 
 SceneManager.prototype.onTouchEnd = function (x, y, isTap) {
   var top = this.top();
+  // 对局页按落子/打叉/冲突播放专门音效，避免再叠一层通用 tap。
+  if (isTap && top && top.sceneName !== 'game' && this.app.audio) {
+    this.app.audio.play('tap');
+  }
   if (top && top.onTouchEnd) top.onTouchEnd(x, y, isTap);
 };
 

@@ -4,8 +4,8 @@
  */
 module.exports = {
   APP_NAME: '喵喵迷阵',
-  VERSION: '0.6.0',
-  STAGE: 'S5.3',
+  VERSION: '0.7.0',
+  STAGE: 'S7',
 
   SAVE_KEY: 'md:save:v1',
   SAVE_BAK_KEY: 'md:save:bak',
@@ -23,6 +23,8 @@ module.exports = {
 
   // S2 提示：优先扣提示券，没有券时可花金币代付
   HINT_COIN_COST: 45,
+  // S7 第二提示：排除固定从金币扣除，不使用提示券
+  EXCLUDE_COIN_COST: 15,
 
   // S5.1 新手保护（只作用于主线前若干关）
   FREE_HINT_LEVELS: 10,     // 前 10 关提示免费

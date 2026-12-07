@@ -64,7 +64,13 @@ function defaults() {
     cosmetics: { skins: { cream: true }, current: 'cream' },
     guideSeen: false,
     coachSeen: {},
-    settings: { haptic: true, debug: false }
+    settings: {
+      sound: true,
+      haptic: true,
+      reduceMotion: false,
+      leftHand: false,
+      debug: false
+    }
   };
 }
 
@@ -458,7 +464,10 @@ function normalize(raw) {
 
   var st = obj(raw.settings);
   if (st) {
+    d.settings.sound = bool(st.sound, true);
     d.settings.haptic = bool(st.haptic, true);
+    d.settings.reduceMotion = bool(st.reduceMotion, false);
+    d.settings.leftHand = bool(st.leftHand, false);
     d.settings.debug = bool(st.debug, false);
   }
 

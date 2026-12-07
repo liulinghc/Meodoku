@@ -92,6 +92,18 @@ function button(r, rect, label, th, opts) {
   });
 }
 
+/** 设置页开关：胶囊槽 + 白色圆钮，只画状态，不接点击 */
+function toggle(r, rect, on, th) {
+  var h = rect.h;
+  var cy = rect.y + h / 2;
+  var knobR = h / 2 - h * 0.125;
+  var bg = on ? th.color.brand : th.color.bgSunken;
+  if (on) draw.softShadow(r, rect.x, rect.y, rect.w, rect.h, h / 2);
+  r.roundRect(rect.x, rect.y, rect.w, h, h / 2, bg);
+  var knobX = on ? rect.x + rect.w - h / 2 : rect.x + h / 2;
+  r.circle(knobX, cy, knobR, th.color.card);
+}
+
 /** 盖章：白圈垫底 + 实色印面 + 对勾，scale 用于回弹动画 */
 function stamp(r, cx, cy, radius, color, th, opts) {
   opts = opts || {};
@@ -139,6 +151,7 @@ module.exports = {
   iconTray: iconTray,
   progress: progress,
   button: button,
+  toggle: toggle,
   stamp: stamp,
   ribbonWidth: ribbonWidth,
   ribbon: ribbon

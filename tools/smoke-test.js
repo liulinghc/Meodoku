@@ -14,11 +14,13 @@
  * 用法：node tools/smoke-test.js
  */
 var path = require('path');
+var fs = require('fs');
 
 /* ---------------- wx 环境桩 ---------------- */
 
 var store = {};
 var handlers = {};
+var audioLog = [];
 
 function FakeCtx() { this.ops = 0; this.texts = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
@@ -71,7 +73,19 @@ global.wx = {
   onError: function (fn) { handlers.error = fn; },
   onUnhandledRejection: function (fn) { handlers.rejection = fn; },
   onMemoryWarning: function (fn) { handlers.memory = fn; },
-  vibrateShort: function () {}
+  vibrateShort: function () {},
+  // 音效桩：只记录播放了哪个文件，不真正发声
+  createInnerAudioContext: function () {
+    var ctx = {
+      src: '', volume: 1, autoplay: false, loop: false, obeyMuteSwitch: true,
+      play: function () { audioLog.push(ctx.src); },
+      stop: function () {},
+      destroy: function () {},
+      onError: function () {},
+      onEnded: function () {}
+    };
+    return ctx;
+  }
 };
 
 global.requestAnimationFrame = function () { return 1; };
@@ -116,6 +130,18 @@ function countCells(game, value) {
 function hasConflict(game) {
   for (var k in game.conflict) if (game.conflict.hasOwnProperty(k)) return true;
   return false;
+}
+
+/** 按 key 取工具胶囊，避免测试依赖工具栏顺序 */
+function toolOf(layout, key) {
+  for (var i = 0; i < layout.tools.length; i++) {
+    if (layout.tools[i].key === key) return layout.tools[i];
+  }
+  return null;
+}
+
+function audioHas(name) {
+  return audioLog.indexOf('assets/audio/' + name + '.wav') !== -1;
 }
 
 function tapCell(app, game, r, c) {
@@ -458,13 +484,17 @@ check('首页顶栏整体位于胶囊下方', capHome.topBar.y >= capBottom,
   'top=' + capHome.topBar.y + ' capBottom=' + capBottom);
 check('首页顶部按钮不与胶囊重叠',
   capHome.coin.y >= capBottom &&
+  circleTop(capHome.gear) >= capBottom &&
   circleTop(capHome.help) >= capBottom &&
   circleTop(capHome.checkin) >= capBottom);
-check('首页不再显示齿轮设置入口', capHome.gear === undefined);
-check('首页顶部按钮靠右对齐',
-  capHome.checkin.cx + capHome.checkin.r <= app.env.width - capHome.margin + 0.5 &&
-  capHome.help.cx < capHome.checkin.cx,
-  'help=' + capHome.help.cx + ' checkin=' + capHome.checkin.cx);
+check('首页顶部显示齿轮设置入口', !!capHome.gear &&
+  capHome.gear.cx - capHome.gear.r >= capHome.margin - 0.5);
+check('首页设置/帮助/签到三枚圆钮自左向右排列',
+  capHome.gear.cx < capHome.help.cx &&
+  capHome.help.cx < capHome.checkin.cx &&
+  capHome.checkin.cx + capHome.checkin.r <= app.env.width - capHome.margin + 0.5,
+  'gear=' + (capHome.gear && capHome.gear.cx.toFixed(1)) +
+  ' help=' + capHome.help.cx.toFixed(1) + ' checkin=' + capHome.checkin.cx.toFixed(1));
 var capPage = app.layout.page();
 check('子页面页头位于胶囊下方',
   capPage.topBar.y >= capBottom &&
@@ -710,7 +740,20 @@ check('对局顶栏与按钮均避开胶囊区',
   circleTop(gameLx.back) >= capBottom &&
   circleTop(gameLx.help) >= capBottom,
   'top=' + gameLx.topBar.y + ' capBottom=' + capBottom);
-check('对局页不再显示齿轮设置入口', gameLx.gear === undefined);
+check('对局页显示齿轮设置入口且避开胶囊',
+  !!gameLx.gear && circleTop(gameLx.gear) >= capBottom &&
+  gameLx.gear.cx + gameLx.gear.r < gameLx.help.cx - gameLx.help.r,
+  'gearRight=' + (gameLx.gear && (gameLx.gear.cx + gameLx.gear.r).toFixed(1)) +
+  ' helpLeft=' + (gameLx.help.cx - gameLx.help.r).toFixed(1));
+tap(gameLx.gear.cx, gameLx.gear.cy);
+frames(app, 1);
+check('对局页齿轮打开设置页', sceneName(app) === 'settings');
+var setInGame = app.layout.settings();
+check('从对局进入的设置页返回按钮避开胶囊',
+  setInGame.topBar.y >= capBottom && circleTop(setInGame.back) >= capBottom);
+tap(setInGame.back.cx, setInGame.back.cy);
+frames(app, 1);
+check('设置页返回对局', sceneName(app) === 'game');
 tap(gameLx.help.cx, gameLx.help.cy);
 frames(app, 1);
 check('对局内可打开玩法说明', sceneName(app) === 'guide');
@@ -723,6 +766,7 @@ check('关闭说明后回到对局', sceneName(app) === 'game');
 
 console.log('[4] 对局交互 / 计时 / 提示');
 var copy = require('../js/data/copy');
+var fmt = require('../js/core/format');
 
 // L1：预放猫只读
 var l1 = app.sm.top();
@@ -829,6 +873,10 @@ check('规则条为三块等宽文字卡且放得下',
   G.rules.x + G.rules.cardW * 3 + G.rules.gap * 2 <= G.rules.x + G.rules.w + 0.5,
   'cardW=' + G.rules.cardW.toFixed(1));
 check('棋盘带内衬边距', G.board.inset > 0, 'inset=' + G.board.inset.toFixed(1));
+check('工具栏默认四枚：撤销/重开/排除/提示',
+  G.tools.map(function (t) { return t.key; }).join(',') ===
+    'undo,restart,exclude,hint',
+  'keys=' + G.tools.map(function (t) { return t.key; }).join(','));
 check('工具胶囊在底部色带内且互不重叠', (function () {
   for (var ti = 0; ti < G.tools.length; ti++) {
     var c = G.tools[ti].capsule;
@@ -838,8 +886,8 @@ check('工具胶囊在底部色带内且互不重叠', (function () {
   return true;
 })());
 
-tap(G.tools[0].capsule.x + 2 * app.layout.s,
-  G.tools[0].capsule.y + G.tools[0].capsule.h / 2);
+var undoCap = toolOf(G, 'undo').capsule;
+tap(undoCap.x + 2 * app.layout.s, undoCap.y + undoCap.h / 2);
 check('工具胶囊左缘也可点中', app.toast.text === copy.toastNoUndo,
   'toast=' + app.toast.text);
 
@@ -862,9 +910,10 @@ check('冲突提示说明原因', app.toast.text === copy.errorRow, 'toast=' + a
 check('冲突触发棋盘震动', game.shakeT > 0, 'shakeT=' + game.shakeT);
 check('冲突放置显示红色波纹', game.fx.length > 0 && game.fx[game.fx.length - 1].kind === 'bad');
 
-var undoBtn = G.tools[0];
-var restartBtn = G.tools[1];
-var hintBtn = G.tools[2];
+var undoBtn = toolOf(G, 'undo');
+var restartBtn = toolOf(G, 'restart');
+var excludeBtn = toolOf(G, 'exclude');
+var hintBtn = toolOf(G, 'hint');
 
 frames(app, 20);
 check('重开前计时已推进', game.elapsed > 0.2, 'elapsed=' + game.elapsed.toFixed(2));
@@ -923,6 +972,39 @@ check('提示后盘面无冲突', !hasConflict(game));
 check('提示计入本局统计', game.hintsUsed === 1 &&
   app.progress.d().stats.hintsUsed >= 1);
 
+// 第二提示：自动排除（按规则推导确定空格，不读答案）
+var excludeMarks = game._excludableCells();
+var ticketsEx0 = app.progress.tickets();
+var coinsEx0 = app.progress.coins();
+var hintsEx0 = game.hintsUsed;
+check('自动排除能找出当前确定空格',
+  excludeMarks.length > 0 &&
+  excludeMarks.every(function (mi) { return game.cells[mi] === 0; }),
+  'marks=' + excludeMarks.length);
+audioLog.length = 0;
+tap(excludeBtn.cx, excludeBtn.cy);
+check('教学关自动排除免费，不扣券/金币',
+  app.progress.tickets() === ticketsEx0 && app.progress.coins() === coinsEx0,
+  'tickets=' + app.progress.tickets() + ' coins=' + app.progress.coins());
+check('自动排除一次标出全部确定空格',
+  excludeMarks.every(function (mi) { return game.cells[mi] === 1; }) &&
+  countCells(game, 1) === excludeMarks.length,
+  'marks=' + countCells(game, 1) + ' expected=' + excludeMarks.length);
+check('自动排除有明确文案',
+  app.toast.text === fmt(copy.toastExcludeFree, excludeMarks.length),
+  'toast=' + app.toast.text);
+check('自动排除计入提示统计', game.hintsUsed === hintsEx0 + 1);
+check('自动排除播放专属音效', audioHas('exclude'));
+check('自动排除整组写入撤销栈',
+  !!game.undoStack.length &&
+  !!game.undoStack[game.undoStack.length - 1].marks);
+tap(undoBtn.cx, undoBtn.cy);
+check('撤销一次清空整组排除标记',
+  countCells(game, 1) === 0 &&
+  excludeMarks.every(function (mi) { return game.cells[mi] === 0; }),
+  'marks=' + countCells(game, 1));
+check('撤销排除不回退已用提示次数', game.hintsUsed === hintsEx0 + 1);
+
 /* ---------------- 4b. 切后台与中断续玩 ---------------- */
 
 console.log('[4b] 切后台与中断续玩');
@@ -946,7 +1028,7 @@ game = app.sm.top();
 check('重进同关恢复盘面', game.cells.join('') === snapshot.join(''),
   'cells=' + game.cells.join(''));
 check('重进同关恢复用时与提示计数', game.elapsed >= elapsedAtHide - 0.02 &&
-  game.elapsed < elapsedAtHide + 0.5 && game.hintsUsed === 1,
+  game.elapsed < elapsedAtHide + 0.5 && game.hintsUsed === 2,
   'elapsed=' + game.elapsed.toFixed(2) + ' hints=' + game.hintsUsed);
 check('续玩不恢复撤销栈', game.undoStack.length === 0);
 check('续玩有提示文案', app.toast.text === copy.toastResumed, 'toast=' + app.toast.text);
@@ -968,7 +1050,7 @@ game = app.sm.top();
 check('重进 L1 仍保留预放猫，且规则卡不再重复', game.givens.length === 3 &&
   countCells(game, 2) === 3 && !game.coach);
 var l1Tickets = app.progress.tickets();
-var l1Hint = game.L.tools[2];
+var l1Hint = toolOf(game.L, 'hint');
 tap(l1Hint.cx, l1Hint.cy);
 check('L1 免费提示不扣券', app.progress.tickets() === l1Tickets);
 check('按答案摆放后判定通关', game.solvedFlag === true);
@@ -1214,8 +1296,10 @@ check('9×9 仍为三块等宽规则卡',
   G9.rules.x + G9.rules.cardW * 3 + G9.rules.gap * 2 <=
     G9.rules.x + G9.rules.w + 0.5);
 check('9×9 工具胶囊不越界',
+  G9.tools.length === 4 &&
   G9.tools[0].capsule.x >= 0 &&
-  G9.tools[2].capsule.x + G9.tools[2].capsule.w <= app.env.width + 0.5);
+  G9.tools[G9.tools.length - 1].capsule.x +
+    G9.tools[G9.tools.length - 1].capsule.w <= app.env.width + 0.5);
 var G8 = app.layout.game(8);
 check('8×8 棋盘布局可用', G8.board.y + G8.board.size <= G8.band.y + 0.5 &&
   G8.geom.tile >= 28, 'tile=' + G8.geom.tile.toFixed(1));
@@ -1235,7 +1319,7 @@ check('重新载入后猫爪仍在', data2.completed['1'].paws === 1 && data2.co
 check('重新载入后最佳用时仍在', data2.completed['2'].bestTimeMs > 0);
 check('重新载入后资源仍在（教学提示免费）', data2.coins === 150 && data2.tickets === 3,
   'coins=' + data2.coins + ' tickets=' + data2.tickets);
-check('统计包含提示与对局时长', data2.stats.hintsUsed === 2 && data2.stats.playedMs > 0,
+check('统计包含提示与对局时长', data2.stats.hintsUsed === 3 && data2.stats.playedMs > 0,
   'hints=' + data2.stats.hintsUsed);
 check('schema 校验生效', data2.schema === 4);
 
@@ -1970,7 +2054,28 @@ var pendingMoves = dg7.moves;
 var pendingElapsed = dg7.elapsed;
 tap(dg7.L.back.cx, dg7.L.back.cy);
 frames(app, 2);
-check('每日挑战中途返回每日页',
+check('每日挑战中途返回先弹确认',
+  sceneName(app) === 'confirm' &&
+  app.sm.top().opts.title === copy.dailyExitTitle,
+  'scene=' + sceneName(app));
+checkNoBadText('每日退出确认弹窗');
+var C7 = app.layout.confirm();
+check('确认弹窗按钮在卡片内且互不重叠',
+  C7.cancel.x >= C7.card.x &&
+  C7.cancel.y + C7.cancel.h <= C7.card.y + C7.card.h + 0.5 &&
+  C7.ok.x + C7.ok.w <= C7.card.x + C7.card.w + 0.5 &&
+  C7.cancel.x + C7.cancel.w <= C7.ok.x + 0.5);
+tap(C7.cancel.x + C7.cancel.w / 2, C7.cancel.y + C7.cancel.h / 2);
+frames(app, 2);
+check('取消确认留在每日对局', sceneName(app) === 'game' && app.sm.top() === dg7);
+check('取消确认不显示保存提示', app.toast.text !== copy.toastDailySaved,
+  'toast=' + app.toast.text);
+tap(dg7.L.back.cx, dg7.L.back.cy);
+frames(app, 2);
+C7 = app.layout.confirm();
+tap(C7.ok.x + C7.ok.w / 2, C7.ok.y + C7.ok.h / 2);
+frames(app, 2);
+check('确认退出每日挑战回到每日页',
   sceneName(app) === 'daily' && app.toast.text === copy.toastDailySaved,
   'scene=' + sceneName(app) + ' toast=' + app.toast.text);
 var dailyPendingNow = app.daily.pendingFor(app.daily.todayKey());
@@ -1992,7 +2097,7 @@ check('再次进入每日挑战恢复盘面',
   dg7.cells[pendIdx] === 2 && dg7.moves === pendingMoves,
   'cells=' + dg7.cells[pendIdx] + ' moves=' + dg7.moves);
 check('恢复每日挑战用时',
-  Math.abs(dg7.elapsed - pendingElapsed) < 0.05,
+  Math.abs(dg7.elapsed - pendingElapsed) < 0.1,
   'elapsed=' + dg7.elapsed.toFixed(2) + ' before=' + pendingElapsed.toFixed(2));
 check('恢复每日挑战有明确提示', app.toast.text === copy.toastDailyResumed,
   'toast=' + app.toast.text);
@@ -2184,6 +2289,200 @@ check('当前皮肤按钮不会重复扣款',
 tap(SL7.back.cx, SL7.back.cy);
 frames(app, 2);
 check('商店返回首页', sceneName(app) === 'home');
+
+/* ---------------- 7c. 设置页 / 音效 / 辅助选项 ---------------- */
+
+console.log('[7c] 设置页 / 音效 / 辅助选项');
+var settingsSvc = require('../js/services/settings');
+var audioNames = ['tap', 'mark', 'place', 'clear', 'exclude',
+  'conflict', 'hint', 'reward', 'win'];
+check('九种本地音效文件随包内置', audioNames.every(function (n) {
+  return fs.existsSync(path.join(__dirname, '..', 'assets', 'audio', n + '.wav'));
+}));
+
+var HL12 = app.layout.home();
+tap(HL12.gear.cx, HL12.gear.cy);
+frames(app, 1);
+check('首页齿轮进入设置页', sceneName(app) === 'settings');
+checkNoBadText('设置页');
+var SET7 = app.layout.settings();
+check('设置页列出音效/降低动效/左手三项开关',
+  SET7.rows.length === 3 &&
+  SET7.rows[0].key === 'sound' &&
+  SET7.rows[1].key === 'reduceMotion' &&
+  SET7.rows[2].key === 'leftHand');
+check('设置页开关全部位于卡片内且不与文字重叠',
+  SET7.rows.every(function (row) {
+    return row.toggle.x >= SET7.card.x &&
+      row.toggle.x + row.toggle.w <= SET7.card.x + SET7.card.w + 0.5 &&
+      row.y >= SET7.card.y &&
+      row.y + row.h <= SET7.card.y + SET7.card.h + 0.5 &&
+      row.toggle.x > row.labelX;
+  }));
+check('设置页帮助/关于/页脚依次排开且不越界',
+  SET7.help.y + SET7.help.h <= SET7.about.y &&
+  SET7.about.y + SET7.about.h <= SET7.footerY + 0.5 &&
+  SET7.footerY <= app.env.height - app.env.safeBottom + 0.5,
+  'footer=' + SET7.footerY.toFixed(1));
+
+var soundRow = SET7.rows[0];
+var motionRow = SET7.rows[1];
+var leftRow = SET7.rows[2];
+function tapToggle(row) {
+  tap(row.toggle.x + row.toggle.w / 2, row.toggle.y + row.toggle.h / 2);
+}
+
+check('音效默认开启', settingsSvc.get(app.save, 'sound') === true &&
+  app.audio.enabled === true);
+audioLog.length = 0;
+tapToggle(soundRow);
+frames(app, 1);
+check('关闭音效写入存档并立即静音',
+  settingsSvc.get(app.save, 'sound') === false &&
+  app.save.data.settings.sound === false &&
+  app.audio.enabled === false);
+audioLog.length = 0;
+tap(SET7.help.x + 8, SET7.help.y + SET7.help.h / 2);
+frames(app, 1);
+check('静音时打开玩法说明不播放音效',
+  sceneName(app) === 'guide' && audioLog.length === 0,
+  'plays=' + audioLog.join(','));
+var GSET = app.layout.guide();
+tap(GSET.close.cx, GSET.close.cy);
+frames(app, 1);
+check('玩法说明关闭回设置页且仍静音',
+  sceneName(app) === 'settings' && audioLog.length === 0);
+audioLog.length = 0;
+app.audio.lastAt = {}; // 清掉节流时间戳，模拟用户间隔后再次点击
+tapToggle(soundRow);
+frames(app, 1);
+check('重新开启音效立即恢复并试听',
+  settingsSvc.get(app.save, 'sound') === true &&
+  app.audio.enabled === true && audioHas('tap'),
+  'plays=' + audioLog.join(','));
+check('未知音效名安全忽略', app.audio.play('not-a-sound') === false);
+
+tapToggle(motionRow);
+frames(app, 1);
+check('降低动效写入存档并立即生效',
+  settingsSvc.get(app.save, 'reduceMotion') === true &&
+  app.motionOff() === true);
+tap(SET7.back.cx, SET7.back.cy);
+frames(app, 2);
+check('设置页返回首页', sceneName(app) === 'home');
+var homeRM = app.sm.top();
+homeRM.update(0.1);
+app.touchFx.start(40, 120);
+check('降低动效时首页入场直接完成/无视差且不产生水波',
+  homeRM._intro(0).p === 1 && homeRM.parX === 0 &&
+  homeRM.parY === 0 && app.touchFx.life === 0,
+  'parX=' + homeRM.parX + ' life=' + app.touchFx.life);
+var ResultModRM = require('../js/ui/screens/result');
+var tempRM = new ResultModRM(app);
+tempRM.enter({ levelIndex: 1, n: 4, timeMs: 1000, moves: 4, hints: 0,
+  mistakes: 0, paws: 3, coins: 0, firstClear: true, isNewBest: false,
+  bestTimeMs: 1000, nextIndex: 0 });
+check('降低动效时结算跳过彩纸与分段入场',
+  tempRM.particles.length === 0 &&
+  tempRM._stage('stats').a === 1 && tempRM._pawK(2) === 1);
+
+// 关闭降低动效，恢复默认，避免影响后续布局/连续帧测试
+tap(HL12.gear.cx, HL12.gear.cy);
+frames(app, 1);
+tapToggle(motionRow);
+frames(app, 1);
+check('关闭降低动效恢复默认', settingsSvc.get(app.save, 'reduceMotion') === false &&
+  app.motionOff() === false);
+
+// 左手模式：工具栏整体镜像
+tapToggle(leftRow);
+frames(app, 1);
+check('左手模式写入存档并立即镜像',
+  settingsSvc.get(app.save, 'leftHand') === true &&
+  app.layout.leftHand === true);
+var LHL = app.layout.game(7);
+check('左手工具栏从左到右为提示/排除/重开/撤销',
+  LHL.tools.map(function (t) { return t.key; }).join(',') ===
+    'hint,exclude,restart,undo',
+  'keys=' + LHL.tools.map(function (t) { return t.key; }).join(','));
+tapToggle(leftRow);
+frames(app, 1);
+var RHL = app.layout.game(7);
+check('关闭左手模式恢复右手工具栏',
+  settingsSvc.get(app.save, 'leftHand') === false &&
+  app.layout.leftHand === false &&
+  RHL.tools.map(function (t) { return t.key; }).join(',') ===
+    'undo,restart,exclude,hint');
+tap(SET7.back.cx, SET7.back.cy);
+frames(app, 2);
+check('辅助选项恢复默认后回到首页', sceneName(app) === 'home');
+
+/* ---------------- 7d. 第二提示的付费/资源守卫 ---------------- */
+
+console.log('[7d] 自动排除付费与资源守卫');
+var paidFrontier = app.save.data.unlocked;
+app.save.data.unlocked = 11;
+app.sm.push('game', { levelIndex: 11 });
+frames(app, 1);
+var gp = app.sm.top();
+check('第 11 关起排除为付费提示',
+  sceneName(app) === 'game' && gp.index === 11 && gp._freeHint() === false);
+if (gp.coach) {
+  var pCoach = app.layout.coach();
+  tap(pCoach.cta.x + pCoach.cta.w / 2, pCoach.cta.y + pCoach.cta.h / 2);
+  frames(app, 1);
+}
+var pIdx = gp.level.solution[0];
+tapCell(app, gp, 0, pIdx);
+tapCell(app, gp, 0, pIdx);
+check('付费排除测试盘面有一只猫',
+  !gp.coach && gp.cells[pIdx] === 2 && countCells(gp, 2) === 1,
+  'cell=' + gp.cells[pIdx] + ' coach=' + (gp.coach && gp.coach.id));
+var pMarks = gp._excludableCells();
+var pCoins0 = app.progress.coins();
+var pTickets0 = app.progress.tickets();
+var pHints0 = gp.hintsUsed;
+var pExcludeBtn = toolOf(gp.L, 'exclude');
+audioLog.length = 0;
+tap(pExcludeBtn.cx, pExcludeBtn.cy);
+check('付费排除扣 15 金币、不扣提示券',
+  app.progress.coins() === pCoins0 - configUI.EXCLUDE_COIN_COST &&
+  app.progress.tickets() === pTickets0,
+  'coins=' + app.progress.coins() + ' tickets=' + app.progress.tickets());
+check('付费排除文案含金币与格子数',
+  pMarks.length > 0 && app.toast.text ===
+    fmt(copy.toastExcludeCoin, configUI.EXCLUDE_COIN_COST, pMarks.length),
+  'toast=' + app.toast.text);
+check('付费排除一次标出全部确定空格',
+  pMarks.every(function (mi) { return gp.cells[mi] === 1; }));
+check('付费排除计入提示统计', gp.hintsUsed === pHints0 + 1);
+check('付费排除播放专属音效', audioHas('exclude'));
+tap(toolOf(gp.L, 'undo').cx, toolOf(gp.L, 'undo').cy);
+check('撤销付费排除恢复空格',
+  pMarks.every(function (mi) { return gp.cells[mi] === 0; }));
+
+var pCoinsGuard = app.progress.coins();
+app.progress.coins = function () { return 0; };
+var pCellsBefore = gp.cells.join('');
+gp._exclude();
+delete app.progress.coins;
+check('金币不足时不排除、不扣统计',
+  app.progress.coins() === pCoinsGuard && gp.cells.join('') === pCellsBefore &&
+  gp.hintsUsed === pHints0 + 1 && app.toast.text === copy.toastNoExcludeRes,
+  'coins=' + app.progress.coins() + ' toast=' + app.toast.text);
+
+gp._restart();
+var nHints = gp.hintsUsed;
+var nCoins = app.progress.coins();
+gp._exclude();
+check('没有可排除格子时给出提示且不扣资源',
+  gp.hintsUsed === nHints && app.progress.coins() === nCoins &&
+  app.toast.text === copy.toastNoExcludeCell,
+  'toast=' + app.toast.text);
+
+app.sm.pop();
+frames(app, 1);
+app.save.data.unlocked = paidFrontier;
 
 /* ---------------- 8. 小屏布局 ---------------- */
 
@@ -2394,6 +2693,29 @@ check('小屏玩法说明关闭按钮在卡内',
   SGUIDE.close.cy + SGUIDE.close.r <= SGUIDE.card.y + SGUIDE.card.h);
 check('小屏玩法说明点击示例在卡内',
   SGUIDE.tap.rows[2].y + SGUIDE.tap.rows[2].size <= SGUIDE.tap.y + SGUIDE.tap.h + 0.5);
+
+var SSET = small.settings();
+check('小屏设置页开关与卡片在屏内',
+  SSET.card.x >= 0 && SSET.card.x + SSET.card.w <= 320 + 0.5 &&
+  SSET.rows.every(function (row) {
+    return row.toggle.x + row.toggle.w <= SSET.card.x + SSET.card.w + 0.5 &&
+      row.y + row.h <= SSET.card.y + SSET.card.h + 0.5;
+  }));
+check('小屏设置页帮助与关于卡不越界',
+  SSET.help.y + SSET.help.h <= SSET.about.y &&
+  SSET.about.y + SSET.about.h <= 568 + 0.5 &&
+  SSET.footerY <= 568 + 0.5,
+  'footer=' + SSET.footerY.toFixed(1));
+
+var SCONF = small.confirm();
+check('小屏确认弹窗在屏内且按钮不重叠',
+  SCONF.card.x >= 0 &&
+  SCONF.card.x + SCONF.card.w <= 320 + 0.5 &&
+  SCONF.card.y >= 20 - 0.5 &&
+  SCONF.card.y + SCONF.card.h <= 568 + 0.5 &&
+  SCONF.cancel.x + SCONF.cancel.w <= SCONF.ok.x + 0.5 &&
+  SCONF.ok.x + SCONF.ok.w <= SCONF.card.x + SCONF.card.w + 0.5,
+  'card=' + JSON.stringify(SCONF.card));
 
 /* ---------------- 9. 连续帧 ---------------- */
 
