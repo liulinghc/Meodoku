@@ -3420,14 +3420,30 @@ check('主域配置与开放数据域使用同一组托管 key',
   configUI.LEADERBOARD_KEY_DAILY === rankCore.DAILY_KEY &&
   configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY);
 check('好友排行配置与开放数据域声明',
-  configUI.VERSION === '0.9.0' &&
+  configUI.VERSION === '0.9.1' &&
   configUI.STAGE === 'S8' &&
   configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
   configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&
   configUI.LEADERBOARD_TOP_N === 10 &&
+  configUI.LEADERBOARD_ENTRY_ENABLED === false &&
   JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game.json'), 'utf8'))
     .openDataContext === 'openDataContext',
   'version=' + configUI.VERSION + ' stage=' + configUI.STAGE);
+
+// 当前版本暂时隐藏排行榜入口：只关入口，代码、托管 key 与服务都保留
+check('当前版本暂时隐藏好友排行入口', configUI.LEADERBOARD_ENTRY_ENABLED === false);
+tap(app.layout.home().rank.cx, app.layout.home().rank.cy);
+frames(app, 1);
+check('入口隐藏时首页点奖杯位置不进入排行', sceneName(app) === 'home');
+app.sm.push('daily');
+frames(app, 1);
+tap(app.layout.daily().rank.cx, app.layout.daily().rank.cy);
+frames(app, 1);
+check('入口隐藏时每日页点奖杯位置不进入排行', sceneName(app) === 'daily');
+app.sm.pop();
+frames(app, 1);
+// 后续仍覆盖既有排行代码路径，临时打开入口，段末恢复默认关闭
+configUI.LEADERBOARD_ENTRY_ENABLED = true;
 
 var rankPrivacySec = null;
 for (var rpi = 0; rpi < copy.privacySections.length; rpi++) {
@@ -3955,10 +3971,11 @@ app.metaRefresh = rankOldMetaRefresh;
 lb.submitMain = rankOldSubmitMain;
 lb.submitDaily = rankOldSubmitDaily;
 
-// 清理：恢复参与状态与注入的每日记录
+// 清理：恢复参与状态、入口开关与注入的每日记录
 if (lb.optIn()) lb.disable(function () {});
 if (rankHistBackup) rankHist[rankToday] = rankHistBackup;
 else delete rankHist[rankToday];
+configUI.LEADERBOARD_ENTRY_ENABLED = false;
 rankLog.auth = 'undetermined';
 rankLog.autoDeliver = true;
 networkType = 'wifi';

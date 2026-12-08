@@ -147,9 +147,11 @@ HomeScene.prototype._renderTop = function (r) {
     color: th.color.text
   });
 
-  // 好友排行：金币胶囊下方的奖杯圆钮
-  draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
-    draw.iconTrophy, 19 * s, th.color.text);
+  // 好友排行：金币胶囊下方的奖杯圆钮（入口暂时隐藏，代码保留）
+  if (config.LEADERBOARD_ENTRY_ENABLED) {
+    draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
+      draw.iconTrophy, 19 * s, th.color.text);
+  }
 
   // 右侧竖列从上到下：设置 → 签到 → 游戏圈。
   // 设置放最上，紧贴胶囊下方；游戏圈放最下，可选能力缺失时只隐藏这一枚。
@@ -413,7 +415,7 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
     });
     return;
   }
-  if (hit.inCircleLoose(x, y, L.rank)) {
+  if (config.LEADERBOARD_ENTRY_ENABLED && hit.inCircleLoose(x, y, L.rank)) {
     app.sm.push('leaderboard');
     return;
   }

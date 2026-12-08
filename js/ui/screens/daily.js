@@ -65,7 +65,9 @@ DailyScene.prototype._renderTop = function (r) {
   var L = this.L;
 
   draw.iconCircle(r, L.back.cx, L.back.cy, L.back.r, th.color.card, draw.iconBack, 20 * s, th.color.text);
-  draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card, draw.iconTrophy, 19 * s, th.color.text);
+  if (config.LEADERBOARD_ENTRY_ENABLED) {
+    draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card, draw.iconTrophy, 19 * s, th.color.text);
+  }
   draw.iconCircle(r, L.share.cx, L.share.cy, L.share.r, th.color.card, draw.iconShare, 20 * s, th.color.text);
 
   r.text(copy.dailyTitle, r.w / 2, L.topBar.y + L.topBar.h / 2, {
@@ -292,7 +294,7 @@ DailyScene.prototype.onTouchEnd = function (x, y, isTap) {
     return;
   }
 
-  if (hit.inCircleLoose(x, y, L.rank, 4)) {
+  if (config.LEADERBOARD_ENTRY_ENABLED && hit.inCircleLoose(x, y, L.rank, 4)) {
     app.sm.push('leaderboard');
     return;
   }
