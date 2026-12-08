@@ -768,7 +768,7 @@ check('转场不修改画布透明度', app.renderer.ctx.globalAlpha === 1);
 
 app.transition.start();
 frames(app, 1);
-tap(homeFx.gear.cx, homeFx.gear.cy);
+tap(homeFx.gear.cx, homeFx.gear.labelY);
 frames(app, 1);
 check('转场期间点击仍然生效', sceneName(app) === 'settings');
 var settingsFx = app.layout.settings();
@@ -2196,7 +2196,7 @@ function checkNoBadText(label) {
 
 // 首页 → 签到 → 领取 → 返回
 var HL7 = app.layout.home();
-tap(HL7.checkin.cx, HL7.checkin.cy);
+tap(HL7.checkin.cx, HL7.checkin.labelY);
 frames(app, 1);
 check('首页签到入口进入签到页', sceneName(app) === 'checkin');
 checkNoBadText('签到页');
@@ -2710,7 +2710,7 @@ check('游戏圈可用时在首页显示，页面管理器尚未预创建',
   app.gameClub.available() === true &&
   gameClubLog.managers === 0 && gameClubLog.loads.length === 0);
 app.toast.clear();
-tap(GC.gameClub.cx, GC.gameClub.cy);
+tap(GC.gameClub.cx, GC.gameClub.labelY);
 frames(app, 1);
 check('首次点游戏圈只加载并显示页面，不切换场景',
   sceneName(app) === 'home' &&
@@ -3420,29 +3420,54 @@ check('主域配置与开放数据域使用同一组托管 key',
   configUI.LEADERBOARD_KEY_DAILY === rankCore.DAILY_KEY &&
   configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY);
 check('好友排行配置与开放数据域声明',
-  configUI.VERSION === '0.9.1' &&
+  configUI.VERSION === '0.9.2' &&
   configUI.STAGE === 'S8' &&
   configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
   configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&
   configUI.LEADERBOARD_TOP_N === 10 &&
-  configUI.LEADERBOARD_ENTRY_ENABLED === false &&
+  configUI.LEADERBOARD_ENTRY_ENABLED === true &&
   JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game.json'), 'utf8'))
     .openDataContext === 'openDataContext',
   'version=' + configUI.VERSION + ' stage=' + configUI.STAGE);
 
-// 当前版本暂时隐藏排行榜入口：只关入口，代码、托管 key 与服务都保留
-check('当前版本暂时隐藏好友排行入口', configUI.LEADERBOARD_ENTRY_ENABLED === false);
-tap(app.layout.home().rank.cx, app.layout.home().rank.cy);
+// 排行榜入口已放出；文字标签与热区仍只由 layout.home() 产出
 frames(app, 1);
-check('入口隐藏时首页点奖杯位置不进入排行', sceneName(app) === 'home');
+check('首页四个入口都有文字标签',
+  copyMod.homeRank === '排行榜' &&
+  copyMod.homeSettings === '设置' &&
+  copyMod.homeCheckin === '签到' &&
+  copyMod.homeGameClub === '游戏圈' &&
+  app.renderer.ctx.texts.indexOf(copyMod.homeRank) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copyMod.homeSettings) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copyMod.homeCheckin) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copyMod.homeGameClub) !== -1);
+var homeEntryL = app.layout.home();
+check('首页入口文字在图标下方且热区覆盖文字',
+  homeEntryL.rank.labelY > homeEntryL.rank.cy + homeEntryL.rank.r &&
+  homeEntryL.gear.labelY > homeEntryL.gear.cy + homeEntryL.gear.r &&
+  homeEntryL.checkin.labelY > homeEntryL.checkin.cy + homeEntryL.checkin.r &&
+  homeEntryL.gameClub.labelY > homeEntryL.gameClub.cy + homeEntryL.gameClub.r &&
+  [homeEntryL.rank, homeEntryL.gear, homeEntryL.checkin, homeEntryL.gameClub].every(function (e) {
+    return e.labelY >= e.hit.y && e.labelY <= e.hit.y + e.hit.h &&
+      e.cx >= e.hit.x && e.cx <= e.hit.x + e.hit.w;
+  }));
+check('首页右列入口热区不重叠',
+  homeEntryL.gear.hit.y + homeEntryL.gear.hit.h <= homeEntryL.checkin.hit.y &&
+  homeEntryL.checkin.hit.y + homeEntryL.checkin.hit.h <= homeEntryL.gameClub.hit.y &&
+  homeEntryL.gameClub.hit.x + homeEntryL.gameClub.hit.w <= app.env.width &&
+  homeEntryL.rank.hit.x >= 0);
+// 保底开关仍可隐藏两处排行入口；验证后恢复默认可见
+configUI.LEADERBOARD_ENTRY_ENABLED = false;
+tap(homeEntryL.rank.cx, homeEntryL.rank.labelY);
+frames(app, 1);
+check('关闭开关后首页奖杯文字位置不进入排行', sceneName(app) === 'home');
 app.sm.push('daily');
 frames(app, 1);
 tap(app.layout.daily().rank.cx, app.layout.daily().rank.cy);
 frames(app, 1);
-check('入口隐藏时每日页点奖杯位置不进入排行', sceneName(app) === 'daily');
+check('关闭开关后每日页奖杯位置不进入排行', sceneName(app) === 'daily');
 app.sm.pop();
 frames(app, 1);
-// 后续仍覆盖既有排行代码路径，临时打开入口，段末恢复默认关闭
 configUI.LEADERBOARD_ENTRY_ENABLED = true;
 
 var rankPrivacySec = null;
@@ -3696,7 +3721,7 @@ rankLog.friendError = '';
 rankLog.posts.length = 0;
 networkType = 'wifi';
 
-tap(app.layout.home().rank.cx, app.layout.home().rank.cy);
+tap(app.layout.home().rank.cx, app.layout.home().rank.labelY);
 frames(app, 1);
 var rankScene = app.sm.top();
 check('首页奖杯进入排行说明页',
@@ -4125,6 +4150,16 @@ check('小屏胶囊下首页右侧竖列仍在胶囊下方且不越界',
   SHM.gameClub.cx + SHM.gameClub.r <= 320 + 0.5,
   'top=' + (SHM.gear.cy - SHM.gear.r).toFixed(1) +
   ' bottom=' + (SHM.gameClub.cy + SHM.gameClub.r).toFixed(1));
+check('小屏首页四入口文字与热区都在屏内且互不重叠',
+  SHM.rank.labelY > SHM.rank.cy + SHM.rank.r &&
+  SHM.gear.labelY > SHM.gear.cy + SHM.gear.r &&
+  SHM.checkin.labelY > SHM.checkin.cy + SHM.checkin.r &&
+  SHM.gameClub.labelY > SHM.gameClub.cy + SHM.gameClub.r &&
+  SHM.gear.hit.y + SHM.gear.hit.h <= SHM.checkin.hit.y &&
+  SHM.checkin.hit.y + SHM.checkin.hit.h <= SHM.gameClub.hit.y &&
+  SHM.rank.hit.x >= 0 &&
+  SHM.gameClub.hit.x + SHM.gameClub.hit.w <= 320 + 0.5,
+  'clubHitRight=' + (SHM.gameClub.hit.x + SHM.gameClub.hit.w).toFixed(1));
 check('小屏首页游戏圈下探但不压猫舞台',
   SHM.gameClub.cx - SHM.gameClub.r >
     SHM.deco.stage.cx + SHM.deco.stage.r &&

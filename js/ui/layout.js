@@ -189,7 +189,24 @@ Layout.prototype.home = function () {
   // 游戏圈放在最后一枚，能力缺失时只少这一枚，上面的按钮不移动。
   var colX = w - margin - 18 * s;
   var colTop = topY + 16 * s;
-  var colGap = 54 * s;
+  var colGap = 60 * s;
+  var entryHitW = 46 * s;
+  var entryHitH = 54 * s;
+  function homeEntry(cx, cy, r) {
+    return {
+      cx: cx,
+      cy: cy,
+      r: r,
+      // 文字中心放在图标下方；命中区覆盖图标与文字，文字也能点。
+      labelY: cy + 27 * s,
+      hit: {
+        x: cx - entryHitW / 2,
+        y: cy - 20 * s,
+        w: entryHitW,
+        h: entryHitH
+      }
+    };
+  }
 
   return {
     s: s,
@@ -198,10 +215,10 @@ Layout.prototype.home = function () {
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
     // 好友排行入口竖放在金币胶囊下方，与金币图标同一竖列；
     // 左列单独成列，不占右侧设置/签到/游戏圈的位置。
-    rank: { cx: margin + 18 * s, cy: topY + 62 * s, r: 18 * s },
-    gear: { cx: colX, cy: colTop, r: 18 * s },
-    checkin: { cx: colX, cy: colTop + colGap, r: 18 * s },
-    gameClub: { cx: colX, cy: colTop + colGap * 2, r: 18 * s },
+    rank: homeEntry(margin + 18 * s, topY + 62 * s, 18 * s),
+    gear: homeEntry(colX, colTop, 18 * s),
+    checkin: homeEntry(colX, colTop + colGap, 18 * s),
+    gameClub: homeEntry(colX, colTop + colGap * 2, 18 * s),
     titleY: titleY,
     kicker: { x: w / 2 - 60 * s, y: pillY, w: 120 * s, h: pillH },
     cat: { cx: w / 2, cy: catCY, size: catSize },

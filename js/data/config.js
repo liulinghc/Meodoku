@@ -4,7 +4,7 @@
  */
 module.exports = {
   APP_NAME: '喵喵迷阵',
-  VERSION: '0.9.1',
+  VERSION: '0.9.2',
   STAGE: 'S8',
 
   SAVE_KEY: 'md:save:v1',
@@ -99,8 +99,8 @@ module.exports = {
   LEADERBOARD_KEY_DAILY: 'md_daily_v1',
   LEADERBOARD_KEY_MAIN: 'md_main_v1',
   LEADERBOARD_TOP_N: 10,
-  // 排行入口暂时隐藏；功能代码与托管数据保留，平台审核通过后改回 true
-  LEADERBOARD_ENTRY_ENABLED: false,
+  // 排行入口开关；保留悬停能力，遇平台问题可随时改回 false 隐藏入口
+  LEADERBOARD_ENTRY_ENABLED: true,
 
   // 游戏圈：只经微信 PageManager 打开，不预加载、不自动打开。
   // openlink 来自开发者后台已发布的游戏圈内容，必须原样保留，不能改写或拼接。

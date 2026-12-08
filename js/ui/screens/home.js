@@ -147,19 +147,22 @@ HomeScene.prototype._renderTop = function (r) {
     color: th.color.text
   });
 
-  // 好友排行：金币胶囊下方的奖杯圆钮（入口暂时隐藏，代码保留）
+  // 好友排行：金币胶囊下方的奖杯圆钮（入口开关可随时隐藏）
   if (config.LEADERBOARD_ENTRY_ENABLED) {
     draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
       draw.iconTrophy, 19 * s, th.color.text);
+    this._renderEntryLabel(r, L.rank, copy.homeRank);
   }
 
-  // 右侧竖列从上到下：设置 → 签到 → 游戏圈。
+  // 右侧竖列从上到下：设置 → 签到 → 游戏圈，图标下都带文字。
   // 设置放最上，紧贴胶囊下方；游戏圈放最下，可选能力缺失时只隐藏这一枚。
   draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
     draw.iconGear, 19 * s, th.color.text);
+  this._renderEntryLabel(r, L.gear, copy.homeSettings);
 
   draw.iconCircle(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.card,
     draw.iconCheckin, 20 * s, th.color.text);
+  this._renderEntryLabel(r, L.checkin, copy.homeCheckin);
   if (!this.app.signin.claimedToday() && !this.app.daily.guarded()) {
     var dr = 5 * s;
     r.circle(L.checkin.cx + L.checkin.r * 0.72, L.checkin.cy - L.checkin.r * 0.72, dr, th.color.dot);
@@ -169,7 +172,18 @@ HomeScene.prototype._renderTop = function (r) {
   if (this.app.gameClub && this.app.gameClub.available()) {
     draw.iconCircle(r, L.gameClub.cx, L.gameClub.cy, L.gameClub.r, th.color.card,
       draw.iconGameClub, 20 * s, th.color.text);
+    this._renderEntryLabel(r, L.gameClub, copy.homeGameClub);
   }
+};
+
+HomeScene.prototype._renderEntryLabel = function (r, entry, text) {
+  var th = this.app.theme;
+  r.text(text, entry.cx, entry.labelY, {
+    size: th.font.small,
+    weight: '600',
+    color: th.color.text,
+    align: 'center'
+  });
 };
 
 HomeScene.prototype._renderTitle = function (r) {
@@ -400,22 +414,22 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
     app.sm.push('levelmap');
     return;
   }
-  if (hit.inCircleLoose(x, y, L.gear)) {
+  if (hit.inRect(x, y, L.gear.hit)) {
     app.sm.push('settings');
     return;
   }
-  if (hit.inCircleLoose(x, y, L.checkin)) {
+  if (hit.inRect(x, y, L.checkin.hit)) {
     app.sm.push('checkin');
     return;
   }
   if (app.gameClub && app.gameClub.available() &&
-    hit.inCircleLoose(x, y, L.gameClub)) {
+    hit.inRect(x, y, L.gameClub.hit)) {
     app.gameClub.open(function (ok) {
       if (!ok) app.toast.show(copy.toastGameClubFail);
     });
     return;
   }
-  if (config.LEADERBOARD_ENTRY_ENABLED && hit.inCircleLoose(x, y, L.rank)) {
+  if (config.LEADERBOARD_ENTRY_ENABLED && hit.inRect(x, y, L.rank.hit)) {
     app.sm.push('leaderboard');
     return;
   }
