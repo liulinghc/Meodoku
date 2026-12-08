@@ -21,6 +21,7 @@ var Signin = require('./services/signin');
 var Collection = require('./services/collection');
 var Achievements = require('./services/achievements');
 var Shop = require('./services/shop');
+var Leaderboard = require('./services/leaderboard');
 var settings = require('./services/settings');
 
 var Toast = require('./ui/widgets/toast');
@@ -41,6 +42,7 @@ var AchievementsScene = require('./ui/screens/achievements');
 var ShopScene = require('./ui/screens/shop');
 var SettingsScene = require('./ui/screens/settings');
 var PrivacyScene = require('./ui/screens/privacy');
+var LeaderboardScene = require('./ui/screens/leaderboard');
 var ConfirmScene = require('./ui/screens/confirm');
 var ShareScene = require('./ui/screens/share');
 
@@ -62,6 +64,7 @@ function App() {
   this.signin = new Signin(this.progress, this.daily);
   this.achievements = new Achievements(this.progress, this.collection);
   this.shop = new Shop(this.progress);
+  this.leaderboard = new Leaderboard(this.progress, this.daily);
   this.applySkin();
   this.applySettings();
 
@@ -95,6 +98,7 @@ App.prototype._register = function () {
   this.sm.register('shop', function (app) { return new ShopScene(app); });
   this.sm.register('settings', function (app) { return new SettingsScene(app); });
   this.sm.register('privacy', function (app) { return new PrivacyScene(app); });
+  this.sm.register('leaderboard', function (app) { return new LeaderboardScene(app); });
   this.sm.register('confirm', function (app) { return new ConfirmScene(app); });
   this.sm.register('share', function (app) { return new ShareScene(app); });
 };
@@ -142,6 +146,8 @@ App.prototype.start = function () {
     onShow: function (options) {
       self.daily.noteSeen();
       self.metaRefresh();
+      // 排行成绩补传 / 待删除重试；未开启时不做任何事
+      self.leaderboard.onShow();
       // 从分享卡进入 / 切回前台时，才按 query 路由到可达页面
       self.share.handleShow(options);
     },

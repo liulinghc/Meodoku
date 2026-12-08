@@ -48,6 +48,11 @@ var BASE = {
     rarityCommon: '#8C7A69',
     rarityRare: '#5C8DD6',
     rarityEpic: '#A06BC8',
+    // 好友排行前三名奖章：金/银/铜，白字
+    rankGold: '#D3A12E',
+    rankSilver: '#8F9BAA',
+    rankBronze: '#B97C50',
+    rankText: '#FFFFFF',
     dot: '#E4572E'
   },
 

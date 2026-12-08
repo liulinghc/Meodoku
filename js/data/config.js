@@ -4,8 +4,8 @@
  */
 module.exports = {
   APP_NAME: '喵喵迷阵',
-  VERSION: '0.8.0',
-  STAGE: 'S7',
+  VERSION: '0.9.0',
+  STAGE: 'S8',
 
   SAVE_KEY: 'md:save:v1',
   SAVE_BAK_KEY: 'md:save:bak',
@@ -94,6 +94,11 @@ module.exports = {
     { id: 'skin-sakura', type: 'skin', price: 500, amount: 1 },
     { id: 'skin-night', type: 'skin', price: 800, amount: 1 }
   ],
+
+  // S8 好友排行：只用微信托管数据 + 开放数据域，不接后端/云开发
+  LEADERBOARD_KEY_DAILY: 'md_daily_v1',
+  LEADERBOARD_KEY_MAIN: 'md_main_v1',
+  LEADERBOARD_TOP_N: 10,
 
   DEBUG: false
 };

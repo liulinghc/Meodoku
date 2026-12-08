@@ -71,7 +71,9 @@ function defaults() {
       haptic: true,
       reduceMotion: false,
       leftHand: false,
-      debug: false
+      debug: false,
+      leaderboardOptIn: false,
+      leaderboardPendingDelete: false
     }
   };
 }
@@ -472,6 +474,8 @@ function normalize(raw) {
     d.settings.reduceMotion = bool(st.reduceMotion, false);
     d.settings.leftHand = bool(st.leftHand, false);
     d.settings.debug = bool(st.debug, false);
+    d.settings.leaderboardOptIn = bool(st.leaderboardOptIn, false);
+    d.settings.leaderboardPendingDelete = bool(st.leaderboardPendingDelete, false);
   }
 
   var levels = require('../../levels/index');

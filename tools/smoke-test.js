@@ -30,6 +30,24 @@ var shareLog = {
   tempSizes: [],
   menu: null
 };
+var sharedCanvasStub = null; // 在 FakeCanvas 定义后创建
+var rankLog = {
+  posts: [],
+  set: [],
+  removed: [],
+  auth: 'undetermined',
+  authorizeResult: 'granted',
+  openSettingResult: 'granted',
+  setOk: true,
+  removeOk: true,
+  friends: [],
+  selfKV: [],
+  selfInfo: null,
+  friendError: '',
+  onMessage: null,
+  friendCalls: 0,
+  autoDeliver: true
+};
 
 function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
@@ -65,6 +83,8 @@ FakeCanvas.prototype.toTempFilePath = function (opts) {
   shareLog.tempSizes.push([this.width, this.height]);
   opts.success({ tempFilePath: '/tmp/share-' + (++tempSeq) + '.jpg' });
 };
+
+sharedCanvasStub = new FakeCanvas(1, 1);
 
 global.wx = {
   createCanvas: function () { return new FakeCanvas(375, 812); },
@@ -104,6 +124,68 @@ global.wx = {
     if (opts && opts.success) opts.success({ networkType: networkType });
   },
   getLaunchOptionsSync: function () { return { query: {} }; },
+  getOpenDataContext: function () {
+    return {
+      canvas: sharedCanvasStub,
+      postMessage: function (m) {
+        rankLog.posts.push(m);
+        // 真机为异步投递；测试里同步转交，便于断言开放数据域结果
+        if (rankLog.autoDeliver && rankLog.onMessage) rankLog.onMessage(m);
+      }
+    };
+  },
+  getSharedCanvas: function () { return sharedCanvasStub; },
+  onMessage: function (fn) { rankLog.onMessage = fn; },
+  setUserCloudStorage: function (opts) {
+    rankLog.set.push((opts.KVDataList || []).slice());
+    if (rankLog.setOk) { if (opts.success) opts.success({}); }
+    else if (opts.fail) opts.fail({ errMsg: 'mock set fail' });
+  },
+  removeUserCloudStorage: function (opts) {
+    rankLog.removed.push((opts.keyList || []).slice());
+    if (rankLog.removeOk) { if (opts.success) opts.success({}); }
+    else if (opts.fail) opts.fail({ errMsg: 'mock remove fail' });
+  },
+  getSetting: function (opts) {
+    if (rankLog.auth === 'fail') { if (opts.fail) opts.fail({}); return; }
+    var setting = {};
+    if (rankLog.auth === 'granted') setting['scope.WxFriendInteraction'] = true;
+    else if (rankLog.auth === 'denied') setting['scope.WxFriendInteraction'] = false;
+    if (opts.success) opts.success({ authSetting: setting });
+  },
+  authorize: function (opts) {
+    rankLog.auth = rankLog.authorizeResult === 'granted' ? 'granted' : 'denied';
+    if (rankLog.authorizeResult === 'granted') { if (opts.success) opts.success({}); }
+    else if (opts.fail) opts.fail({ errMsg: 'auth deny' });
+  },
+  openSetting: function (opts) {
+    if (rankLog.openSettingResult === 'failed') {
+      if (opts.fail) opts.fail({ errMsg: 'openSetting fail' });
+      return;
+    }
+    var ok = rankLog.openSettingResult === 'granted';
+    rankLog.auth = ok ? 'granted' : 'denied';
+    if (opts.success) {
+      opts.success({ authSetting: { 'scope.WxFriendInteraction': ok } });
+    }
+  },
+  getFriendCloudStorage: function (opts) {
+    rankLog.friendCalls++;
+    if (rankLog.friendError) {
+      if (opts.fail) opts.fail({ errMsg: rankLog.friendError });
+      return;
+    }
+    if (opts.success) opts.success({ data: rankLog.friends });
+  },
+  getUserCloudStorage: function (opts) {
+    if (opts.success) opts.success({ KVDataList: rankLog.selfKV });
+  },
+  getUserInfo: function (opts) {
+    if (opts.success) opts.success({ data: rankLog.selfInfo ? [rankLog.selfInfo] : [] });
+  },
+  createImage: function () {
+    return { src: '', onload: null, onerror: null };
+  },
   showShareImageMenu: function (opts) {
     shareLog.imageMenu.push(opts.path);
     if (opts.success) opts.success({});
@@ -3223,6 +3305,549 @@ check('分享全程不改变金币、提示券与解锁进度',
   app.progress.tickets() === shareTickets0 &&
   app.save.data.unlocked === shareUnlocked0);
 
+/* ---------------- 7f. 好友排行（可选，默认关闭） ---------------- */
+
+console.log('[7f] 好友排行');
+while (sceneName(app) !== 'home' && app.sm.stack.length > 1) app.sm.pop();
+frames(app, 1);
+
+var rankCore = require('../openDataContext/rank-core');
+var rankIndex = require('../openDataContext/index');
+var rankToday = app.daily.todayKey();
+var rankCoins0 = app.progress.coins();
+var rankTickets0 = app.progress.tickets();
+
+check('主域配置与开放数据域使用同一组托管 key',
+  configUI.LEADERBOARD_KEY_DAILY === rankCore.DAILY_KEY &&
+  configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY);
+check('好友排行配置与开放数据域声明',
+  configUI.VERSION === '0.9.0' &&
+  configUI.STAGE === 'S8' &&
+  configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
+  configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&
+  configUI.LEADERBOARD_TOP_N === 10 &&
+  JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game.json'), 'utf8'))
+    .openDataContext === 'openDataContext',
+  'version=' + configUI.VERSION + ' stage=' + configUI.STAGE);
+
+var rankPrivacySec = null;
+for (var rpi = 0; rpi < copy.privacySections.length; rpi++) {
+  if (String(copy.privacySections[rpi].title).indexOf('好友排行') !== -1) {
+    rankPrivacySec = copy.privacySections[rpi];
+    break;
+  }
+}
+check('隐私政策扩为 9 节并说明可选好友排行',
+  copy.privacySections.length === 9 &&
+  !!rankPrivacySec &&
+  /默认关闭/.test(rankPrivacySec.title + rankPrivacySec.body) &&
+  /不设任何奖励/.test(rankPrivacySec.body) &&
+  /删除/.test(rankPrivacySec.body) &&
+  /昵称/.test(rankPrivacySec.body) &&
+  /开放数据域/.test(rankPrivacySec.body),
+  'sections=' + copy.privacySections.length);
+check('隐私政策说明排行与分享需要联网且默认关闭',
+  copy.privacySections.some(function (sec) {
+    return /好友排行与主动分享需要联网/.test(sec.body) &&
+      /默认关闭/.test(sec.body) &&
+      /核心玩法.*离线/.test(sec.body);
+  }));
+
+var rankKV = function (key, obj) {
+  return { key: key, value: JSON.stringify(obj) };
+};
+var rankDailyRaw = JSON.stringify({
+  wxgame: { score: 61, update_time: 1 },
+  timeMs: 61000, date: rankToday, paws: 2, v: 1
+});
+check('今日榜只解析当天且合法的成绩',
+  rankCore.parseDaily(rankDailyRaw, rankToday).timeMs === 61000 &&
+  rankCore.parseDaily(rankDailyRaw, rankToday).paws === 2 &&
+  rankCore.parseDaily(rankDailyRaw, '2000-01-01') === null &&
+  rankCore.parseDaily(JSON.stringify({ date: rankToday, timeMs: -1 }), rankToday) === null &&
+  rankCore.parseDaily(JSON.stringify({
+    date: rankToday, timeMs: 25 * 3600 * 1000
+  }), rankToday) === null &&
+  rankCore.parseDaily(JSON.stringify({
+    date: rankToday, timeMs: 1000, paws: 99
+  }), rankToday).paws === 3);
+check('主线榜解析首次通关数并拒绝缺省值',
+  rankCore.parseMain(JSON.stringify({ cleared: 37 })).cleared === 37 &&
+  rankCore.parseMain(JSON.stringify({ cleared: -1 })) === null &&
+  rankCore.parseMain('not-json') === null);
+
+var rankFriends = [
+  {
+    openid: 'f1', nickname: '猫一', avatarUrl: '',
+    KVDataList: [rankKV(rankCore.DAILY_KEY, {
+      date: rankToday, timeMs: 61000, paws: 2
+    })]
+  },
+  {
+    openid: 'f2', nickname: '猫二', avatarUrl: '',
+    KVDataList: [
+      rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 61000, paws: 3 }),
+      rankKV(rankCore.MAIN_KEY, { cleared: 12, total: 300 })
+    ]
+  },
+  {
+    openid: 'f3', nickname: '猫三', avatarUrl: '',
+    KVDataList: [
+      rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 59000, paws: 1 }),
+      rankKV(rankCore.MAIN_KEY, { cleared: 7, total: 300 })
+    ]
+  },
+  {
+    openid: 'f4', nickname: '旧猫', avatarUrl: '',
+    KVDataList: [
+      rankKV(rankCore.DAILY_KEY, { date: '2000-01-01', timeMs: 30000, paws: 3 }),
+      rankKV(rankCore.MAIN_KEY, { cleared: 20, total: 300 })
+    ]
+  }
+];
+var rankSelfKV = [
+  rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 50000, paws: 1 }),
+  rankKV(rankCore.MAIN_KEY, { cleared: 7, total: 300 })
+];
+var rankSelfInfo = { openId: 'me', nickName: '我', avatarUrl: '' };
+
+var rankDaily = rankCore.buildRanking(rankFriends, { KVDataList: rankSelfKV },
+  rankSelfInfo, rankToday, 'daily', 10, true);
+check('今日榜按用时升序、同用时猫爪多者靠前',
+  rankDaily.rows.length === 4 &&
+  rankDaily.rows[0].isSelf &&
+  rankDaily.rows[0].score.timeMs === 50000 &&
+  rankDaily.rows[1].entry.nickname === '猫三' &&
+  rankDaily.rows[2].entry.nickname === '猫二' &&
+  rankDaily.rows[3].entry.nickname === '猫一' &&
+  rankDaily.rows[0].rank === 1 &&
+  rankDaily.rows[3].rank === 4,
+  'order=' + rankDaily.rows.map(function (x) { return x.entry.nickname; }).join(','));
+
+var rankMain = rankCore.buildRanking(rankFriends, { KVDataList: rankSelfKV },
+  rankSelfInfo, rankToday, 'main', 10, true);
+check('主线榜按首通数排序且同关数并列',
+  rankMain.rows.length === 4 &&
+  rankMain.rows[0].entry.nickname === '旧猫' &&
+  rankMain.rows[0].rank === 1 &&
+  rankMain.rows[1].entry.nickname === '猫二' &&
+  rankMain.rows[1].rank === 2 &&
+  rankMain.rows[2].rank === 3 &&
+  rankMain.rows[3].rank === 3 &&
+  rankMain.rows[2].score.cleared === 7 &&
+  rankMain.rows[3].score.cleared === 7 &&
+  rankMain.rows[3].isSelf === true,
+  'ranks=' + rankMain.rows.map(function (x) { return x.rank; }).join(','));
+
+var rankManyFriends = [];
+for (var rmi = 0; rmi < 12; rmi++) {
+  rankManyFriends.push({
+    openid: 'm' + rmi, nickname: 'M' + rmi, avatarUrl: '',
+    KVDataList: [rankKV(rankCore.DAILY_KEY, {
+      date: rankToday, timeMs: 10000 + rmi * 1000, paws: 1
+    })]
+  });
+}
+var rankOutside = rankCore.buildRanking(rankManyFriends, { KVDataList: rankSelfKV },
+  rankSelfInfo, rankToday, 'daily', 10, true);
+check('好友过多时只显示前 10 名并补上自己',
+  rankOutside.rows.length === 11 &&
+  rankOutside.rows[9].entry.nickname === 'M9' &&
+  rankOutside.rows[10].isSelf === true &&
+  rankOutside.rows[10].gap === true &&
+  rankOutside.rows[10].rank === 13 &&
+  rankOutside.total === 13);
+var rankNoSelf = rankCore.buildRanking(rankManyFriends, { KVDataList: rankSelfKV },
+  rankSelfInfo, rankToday, 'daily', 10, false);
+check('未参与时不强行补自己', rankNoSelf.rows.length === 10 &&
+  !rankNoSelf.rows.some(function (x) { return x.isSelf; }));
+check('排行用时格式为 m:ss',
+  rankCore.formatTime(61000) === '1:01' &&
+  rankCore.formatTime(5000) === '0:05');
+
+var lb = app.leaderboard;
+check('好友排行默认关闭且平台能力可用',
+  lb.optIn() === false &&
+  lb.pendingDelete() === false &&
+  lb.supported() === true);
+
+rankLog.set.length = 0;
+lb.submitMain();
+check('未开启时不上传主线成绩', rankLog.set.length === 0);
+
+lb.enable();
+check('开启写入偏好并清除待删除标记',
+  lb.optIn() === true && lb.pendingDelete() === false);
+
+rankLog.set.length = 0;
+lb.submitMain();
+var rankMainUpload = rankLog.set.length ? JSON.parse(rankLog.set[0][0].value) : null;
+check('主线成绩只上传首通数与总数',
+  rankLog.set.length === 1 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_MAIN &&
+  rankMainUpload.cleared === app.progress.completedCount() &&
+  rankMainUpload.total === levelsSvc.total() &&
+  rankMainUpload.wxgame.score === app.progress.completedCount(),
+  JSON.stringify(rankMainUpload));
+
+var rankHist = app.daily.d().daily.history;
+var rankHistBackup = rankHist[rankToday];
+rankHist[rankToday] = { timeMs: 61234, paws: 2, streak: 1 };
+rankLog.set.length = 0;
+lb.submitDaily('2000-01-01');
+check('今日榜拒绝非当天成绩', rankLog.set.length === 0);
+lb.submitDaily(rankToday);
+var rankDailyUpload = rankLog.set.length ? JSON.parse(rankLog.set[0][0].value) : null;
+check('今日成绩上传用时、日期与猫爪',
+  rankLog.set.length === 1 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_DAILY &&
+  rankDailyUpload.timeMs === 61234 &&
+  rankDailyUpload.date === rankToday &&
+  rankDailyUpload.paws === 2 &&
+  rankDailyUpload.wxgame.score === 61,
+  JSON.stringify(rankDailyUpload));
+
+rankLog.set.length = 0;
+lb.syncAll();
+check('补传同时写入两个托管 key',
+  rankLog.set.length === 1 &&
+  rankLog.set[0].length === 2 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_MAIN &&
+  rankLog.set[0][1].key === configUI.LEADERBOARD_KEY_DAILY);
+delete rankHist[rankToday];
+rankLog.set.length = 0;
+lb.syncAll();
+check('当天无成绩时只补传主线',
+  rankLog.set.length === 1 &&
+  rankLog.set[0].length === 1 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_MAIN);
+
+rankLog.removed.length = 0;
+var rankDisableOk = null;
+lb.disable(function (ok) { rankDisableOk = ok; });
+check('关闭排行删除两个托管 key 并清标记',
+  rankDisableOk === true &&
+  lb.optIn() === false &&
+  lb.pendingDelete() === false &&
+  rankLog.removed.length === 1 &&
+  rankLog.removed[0].length === 2 &&
+  rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_DAILY) !== -1 &&
+  rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_MAIN) !== -1);
+
+// 删除失败：保留待删除标记，下次回前台重试
+lb.enable();
+rankLog.removeOk = false;
+lb.disable(function () {});
+check('删除失败保留待删除标记', lb.pendingDelete() === true && lb.optIn() === false);
+rankLog.removeOk = true;
+lb.retryPending();
+check('回到前台重试删除成功后清标记', lb.pendingDelete() === false);
+check('排行上传与删除不改变金币和提示券',
+  app.progress.coins() === rankCoins0 &&
+  app.progress.tickets() === rankTickets0);
+
+// 页面入口几何：首页在金币右侧、签到左侧；每日页在分享左侧
+var rankHomeL = app.layout.home();
+check('首页排行入口不压金币与签到圆钮',
+  rankHomeL.rank.cx - rankHomeL.rank.r > rankHomeL.coin.x + rankHomeL.coin.w &&
+  rankHomeL.checkin.cx - rankHomeL.checkin.r > rankHomeL.rank.cx + rankHomeL.rank.r);
+var rankDailyL = app.layout.daily();
+check('每日页排行入口在分享左侧且不重叠',
+  rankDailyL.share.cx - rankDailyL.share.r >
+  rankDailyL.rank.cx + rankDailyL.rank.r);
+
+// 页面流程：说明 → 开启 → 列表 → 切榜 → 拖动 → 设置关闭
+rankLog.auth = 'granted';
+rankLog.friends = rankFriends;
+rankLog.selfKV = rankSelfKV;
+rankLog.selfInfo = rankSelfInfo;
+rankLog.friendError = '';
+rankLog.posts.length = 0;
+networkType = 'wifi';
+
+tap(app.layout.home().rank.cx, app.layout.home().rank.cy);
+frames(app, 1);
+var rankScene = app.sm.top();
+check('首页奖杯进入排行说明页',
+  sceneName(app) === 'leaderboard' &&
+  rankScene.mode === 'intro',
+  'scene=' + sceneName(app) + ' mode=' + rankScene.mode);
+check('说明页绘制开启按钮与隐私说明',
+  app.renderer.ctx.texts.indexOf(copy.rankIntroTitle) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.rankEnable) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.rankPrivacyNote) !== -1);
+
+var rankIntroL = app.layout.leaderboard();
+tap(rankIntroL.intro.cta.x + rankIntroL.intro.cta.w / 2,
+  rankIntroL.intro.cta.y + rankIntroL.intro.cta.h / 2);
+frames(app, 1);
+var rankViews = rankLog.posts.filter(function (m) { return m.type === 'view'; });
+var rankLastView = rankViews.length ? rankViews[rankViews.length - 1] : null;
+check('开启后进入列表并下发视图配置',
+  lb.optIn() === true &&
+  rankScene.mode === 'ready' &&
+  !!rankLastView &&
+  rankLastView.board === 'daily' &&
+  rankLastView.config.topN === 10 &&
+  rankLastView.config.keys.daily === configUI.LEADERBOARD_KEY_DAILY &&
+  rankLastView.config.today === rankToday &&
+  Math.abs(rankLastView.config.w - app.layout.leaderboard().list.w) < 0.01 &&
+  Math.abs(rankLastView.config.h - app.layout.leaderboard().list.h) < 0.01 &&
+  rankLog.posts.some(function (m) { return m.type === 'refresh'; }),
+  'mode=' + rankScene.mode + ' posts=' + rankLog.posts.map(function (m) {
+    return m.type;
+  }).join(','));
+check('sharedCanvas 尺寸按列表与 DPR 设置',
+  sharedCanvasStub.width ===
+    Math.round(app.layout.leaderboard().list.w * app.env.dpr) &&
+  sharedCanvasStub.height ===
+    Math.round(app.layout.leaderboard().list.h * app.env.dpr),
+  sharedCanvasStub.width + 'x' + sharedCanvasStub.height);
+check('开放数据域按当天成绩渲染好友榜',
+  rankIndex.state.status === 'ready' &&
+  rankIndex.state.board === 'daily' &&
+  rankIndex.state.rows.length === 4 &&
+  rankIndex.state.rows[0].isSelf &&
+  rankIndex.state.rows[1].entry.nickname === '猫三',
+  'status=' + rankIndex.state.status + ' rows=' + rankIndex.state.rows.length);
+check('列表绘制不抛错且出现分数文案',
+  app.renderer.ctx.texts.indexOf(copy.rankNote) !== -1);
+
+var rankReadyL = app.layout.leaderboard();
+rankLog.posts.length = 0;
+tap(rankReadyL.tabs.main.x + rankReadyL.tabs.main.w / 2,
+  rankReadyL.tabs.main.y + rankReadyL.tabs.main.h / 2);
+frames(app, 1);
+var rankMainViews = rankLog.posts.filter(function (m) { return m.type === 'view'; });
+check('切换到主线榜并重新排序',
+  rankScene.board === 'main' &&
+  rankLog.posts.length === 1 &&
+  rankMainViews[0].board === 'main' &&
+  rankMainViews[0].config.board === 'main' &&
+  rankIndex.state.board === 'main' &&
+  rankIndex.state.rows[0].entry.nickname === '旧猫');
+tap(rankReadyL.tabs.daily.x + rankReadyL.tabs.daily.w / 2,
+  rankReadyL.tabs.daily.y + rankReadyL.tabs.daily.h / 2);
+frames(app, 1);
+
+rankLog.posts.length = 0;
+var rankListL = app.layout.leaderboard();
+handlers.start({
+  touches: [{ identifier: 9, clientX: rankListL.list.x + 40,
+    clientY: rankListL.list.y + 60 }]
+});
+handlers.move({
+  changedTouches: [{ identifier: 9, clientX: rankListL.list.x + 40,
+    clientY: rankListL.list.y + 20 }],
+  touches: []
+});
+handlers.end({
+  changedTouches: [{ identifier: 9, clientX: rankListL.list.x + 40,
+    clientY: rankListL.list.y + 20 }]
+});
+check('列表拖动下发滚动增量',
+  rankLog.posts.some(function (m) {
+    return m.type === 'scroll' && m.dy < 0;
+  }));
+
+rankLog.posts.length = 0;
+tap(rankListL.refresh.cx, rankListL.refresh.cy);
+frames(app, 1);
+check('刷新圆钮重新拉取好友成绩',
+  rankLog.posts.some(function (m) { return m.type === 'refresh'; }) &&
+  rankLog.friendCalls > 0);
+
+// 好友数据拉取失败：切标签不能把错误态盖成“只有我”
+rankLog.friendError = 'getFriendCloudStorage:fail auth deny';
+tap(rankListL.refresh.cx, rankListL.refresh.cy);
+frames(app, 1);
+var rankAuthStatus = rankIndex.state.status;
+tap(rankListL.tabs.main.x + rankListL.tabs.main.w / 2,
+  rankListL.tabs.main.y + rankListL.tabs.main.h / 2);
+frames(app, 1);
+check('好友数据失败后切榜仍保留错误态',
+  rankAuthStatus === 'auth' && rankIndex.state.status === 'auth');
+rankLog.friendError = '';
+tap(rankListL.refresh.cx, rankListL.refresh.cy);
+frames(app, 1);
+check('网络恢复后刷新找回好友榜', rankIndex.state.status === 'ready');
+tap(rankListL.tabs.daily.x + rankListL.tabs.daily.w / 2,
+  rankListL.tabs.daily.y + rankListL.tabs.daily.h / 2);
+frames(app, 1);
+
+tap(rankListL.bottom.settings.x + rankListL.bottom.settings.w / 2,
+  rankListL.bottom.settings.y + rankListL.bottom.settings.h / 2);
+frames(app, 1);
+check('排行设置面板显示开关与删除项',
+  rankScene.settingsOpen === true &&
+  app.renderer.ctx.texts.indexOf(copy.rankSettingsTitle) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.rankDeleteLabel) !== -1);
+
+var rankSheetL = app.layout.rankSheet();
+tap(rankSheetL.rows[1].x + 20, rankSheetL.rows[1].y + rankSheetL.rows[1].h / 2);
+frames(app, 1);
+check('删除成绩前弹出确认弹窗',
+  sceneName(app) === 'confirm' &&
+  app.sm.top().opts.title === copy.rankDeleteConfirmTitle);
+var rankConfirmL = app.layout.confirm();
+tap(rankConfirmL.cancel.x + rankConfirmL.cancel.w / 2,
+  rankConfirmL.cancel.y + rankConfirmL.cancel.h / 2);
+frames(app, 1);
+check('取消删除保留排行设置面板',
+  sceneName(app) === 'leaderboard' && rankScene.settingsOpen === true);
+
+tap(rankSheetL.rows[1].x + 20, rankSheetL.rows[1].y + rankSheetL.rows[1].h / 2);
+frames(app, 1);
+rankConfirmL = app.layout.confirm();
+rankLog.removed.length = 0;
+tap(rankConfirmL.ok.x + rankConfirmL.ok.w / 2,
+  rankConfirmL.ok.y + rankConfirmL.ok.h / 2);
+frames(app, 1);
+check('确认后关闭排行、删除成绩并回到说明页',
+  sceneName(app) === 'leaderboard' &&
+  rankScene.mode === 'intro' &&
+  rankScene.settingsOpen === false &&
+  lb.optIn() === false &&
+  lb.pendingDelete() === false &&
+  rankLog.removed.length === 1 &&
+  rankLog.removed[0].length === 2 &&
+  app.toast.text === copy.rankRemoved &&
+  rankIndex.state.rows.length === 0,
+  'mode=' + rankScene.mode + ' toast=' + app.toast.text);
+
+// 拒绝授权 → 去设置开启；仍拒绝则留在说明
+app.sm.pop();
+frames(app, 1);
+rankLog.auth = 'denied';
+tap(app.layout.home().rank.cx, app.layout.home().rank.cy);
+frames(app, 1);
+rankScene = app.sm.top();
+check('权限被拒时显示去设置说明',
+  sceneName(app) === 'leaderboard' &&
+  rankScene.mode === 'denied' &&
+  app.renderer.ctx.texts.indexOf(copy.rankDeniedTitle) !== -1);
+
+rankLog.openSettingResult = 'denied';
+tap(app.layout.leaderboard().intro.cta.x + 20,
+  app.layout.leaderboard().intro.cta.y + 10);
+frames(app, 1);
+check('设置里仍拒绝时留在权限说明',
+  rankScene.mode === 'denied' && rankScene.busy === false);
+rankLog.openSettingResult = 'granted';
+tap(app.layout.leaderboard().intro.cta.x + 20,
+  app.layout.leaderboard().intro.cta.y + 10);
+frames(app, 1);
+check('设置里允许后自动开启并进入列表',
+  rankScene.mode === 'ready' && lb.optIn() === true);
+lb.disable(function () {});
+app.sm.pop();
+frames(app, 1);
+
+// 不支持开放数据域：只给说明，不留死按钮
+var rankOpenCtx = wx.getOpenDataContext;
+delete wx.getOpenDataContext;
+tap(app.layout.home().rank.cx, app.layout.home().rank.cy);
+frames(app, 1);
+check('缺少开放数据域时显示不支持说明',
+  sceneName(app) === 'leaderboard' &&
+  app.sm.top().mode === 'unsupported' &&
+  app.renderer.ctx.texts.indexOf(copy.rankUnsupportedTitle) !== -1);
+wx.getOpenDataContext = rankOpenCtx;
+app.sm.pop();
+frames(app, 1);
+
+// 每日挑战页入口
+app.sm.push('daily');
+frames(app, 1);
+var rankDailyPageL = app.layout.daily();
+tap(rankDailyPageL.rank.cx, rankDailyPageL.rank.cy);
+frames(app, 1);
+check('每日挑战页奖杯进入排行',
+  sceneName(app) === 'leaderboard');
+app.sm.pop();
+app.sm.pop();
+frames(app, 1);
+
+// 首通上报钩子：只有首次通关才调对应榜单
+var GameSceneCls = require('../js/ui/screens/game');
+var rankLv = levelsSvc.get(1);
+function solvedGame(dailyMode) {
+  var gs = new GameSceneCls(app);
+  gs.dailyMode = !!dailyMode;
+  gs.dailyDate = rankToday;
+  gs.n = rankLv.n;
+  gs.regions = [];
+  for (var rr = 0; rr < rankLv.n; rr++) {
+    for (var cc = 0; cc < rankLv.n; cc++) {
+      var code = rankLv.regions[rr].charCodeAt(cc) - 97;
+      gs.regions.push(code < 0 || code >= rankLv.n ? 0 : code);
+    }
+  }
+  gs.cells = [];
+  for (var k = 0; k < rankLv.n * rankLv.n; k++) gs.cells.push(0);
+  for (var r2 = 0; r2 < rankLv.n; r2++) {
+    gs.cells[r2 * rankLv.n + rankLv.solution[r2]] = 2;
+  }
+  gs.hintsAtSolve = 0;
+  gs.mistakes = 0;
+  gs.timeMs = 42000;
+  gs.moves = 8;
+  return gs;
+}
+var rankHookCalls = { main: 0, daily: 0, dailyKey: '' };
+var rankOldSubmitMain = lb.submitMain;
+var rankOldSubmitDaily = lb.submitDaily;
+var rankOldCompleteLevel = app.progress.completeLevel;
+var rankOldDailyComplete = app.daily.complete;
+var rankOldMetaRefresh = app.metaRefresh;
+lb.submitMain = function () { rankHookCalls.main++; };
+lb.submitDaily = function (key) { rankHookCalls.daily++; rankHookCalls.dailyKey = key; };
+app.metaRefresh = function () { return { cats: [], achievements: [] }; };
+app.progress.completeLevel = function () {
+  return { firstClear: true, coins: 20, isNewBest: true, bestTimeMs: 42000 };
+};
+app.daily.complete = function (info) {
+  return {
+    ok: true, coins: 80, fragments: 0, streak: 1, bestStreak: 1, total: 1,
+    timeMs: info.timeMs, paws: info.paws
+  };
+};
+
+var rankMainGame = solvedGame(false);
+rankMainGame._settle();
+check('主线首次通关上报主线榜',
+  rankHookCalls.main === 1 &&
+  rankHookCalls.daily === 0 &&
+  rankMainGame.resultInfo.firstClear === true);
+
+app.progress.completeLevel = function () {
+  return { firstClear: false, coins: 0, isNewBest: false, bestTimeMs: 42000 };
+};
+var rankReplayGame = solvedGame(false);
+rankReplayGame._settle();
+check('主线重玩不重复上报', rankHookCalls.main === 1);
+
+var rankDailyGame = solvedGame(true);
+rankDailyGame._settle();
+check('每日首通上报今日榜且只传当天',
+  rankHookCalls.daily === 1 &&
+  rankHookCalls.dailyKey === rankToday &&
+  rankDailyGame.resultInfo.daily === true);
+
+app.progress.completeLevel = rankOldCompleteLevel;
+app.daily.complete = rankOldDailyComplete;
+app.metaRefresh = rankOldMetaRefresh;
+lb.submitMain = rankOldSubmitMain;
+lb.submitDaily = rankOldSubmitDaily;
+
+// 清理：恢复参与状态与注入的每日记录
+if (lb.optIn()) lb.disable(function () {});
+if (rankHistBackup) rankHist[rankToday] = rankHistBackup;
+else delete rankHist[rankToday];
+rankLog.auth = 'undetermined';
+rankLog.autoDeliver = true;
+networkType = 'wifi';
+
 /* ---------------- 8. 小屏布局 ---------------- */
 
 console.log('[8] 320×568 小屏布局');
@@ -3515,6 +4140,38 @@ check('小屏单行分享面板不留空行',
   sShare1.rows.length === 1 &&
   sShare1.rows[0].y + sShare1.rows[0].h < sShare1.cancel.y &&
   sShare1.sheet.h < sShare2.sheet.h);
+
+var sLb = small.leaderboard();
+check('小屏排行说明卡与按钮在屏内',
+  sLb.intro.y >= small.topInset() - 0.5 &&
+  sLb.intro.y + sLb.intro.h <= sLb.bottom.y + sLb.bottom.h + 0.5 &&
+  sLb.intro.cta.y + sLb.intro.cta.h <=
+    sLb.intro.y + sLb.intro.h - 0.5 &&
+  sLb.intro.link.y + sLb.intro.link.h <=
+    sLb.intro.y + sLb.intro.h + 0.5 &&
+  sLb.intro.lineY + sLb.intro.lineH * 4 < sLb.intro.noteY,
+  'intro=' + JSON.stringify(sLb.intro));
+check('小屏排行标签、白卡与底部设置不重叠',
+  sLb.tabs.y + sLb.tabs.h <= sLb.card.y + 0.5 &&
+  sLb.card.y + sLb.card.h < sLb.bottom.y + 0.5 &&
+  sLb.list.h >= sLb.row.rowH * 3 &&
+  sLb.bottom.settings.y + sLb.bottom.settings.h <= 568 + 0.5 &&
+  sLb.row.rowH >= 40);
+var sRankSheet = small.rankSheet();
+check('小屏排行设置面板在屏内且按钮不重叠',
+  sRankSheet.sheet.y >= small.topInset() - 0.5 &&
+  sRankSheet.sheet.y + sRankSheet.sheet.h <= 568 + 0.5 &&
+  sRankSheet.rows[1].y + sRankSheet.rows[1].h < sRankSheet.done.y &&
+  sRankSheet.done.y + sRankSheet.done.h <=
+    sRankSheet.sheet.y + sRankSheet.sheet.h + 0.5);
+var sHomeL = small.home();
+var sDailyL = small.daily();
+check('小屏首页与每日页排行入口互不挤压',
+  sHomeL.rank.cx - sHomeL.rank.r > sHomeL.coin.x + sHomeL.coin.w &&
+  sHomeL.checkin.cx - sHomeL.checkin.r > sHomeL.rank.cx + sHomeL.rank.r &&
+  sDailyL.share.cx - sDailyL.share.r >
+    sDailyL.rank.cx + sDailyL.rank.r &&
+  sDailyL.rank.cx - sDailyL.rank.r > 0);
 
 /* ---------------- 9. 连续帧 ---------------- */
 

@@ -1357,6 +1357,8 @@ GameScene.prototype._settle = function () {
     var dailyRes = this.app.daily.complete({ date: this.dailyDate, timeMs: this.timeMs, paws: paws });
     var meta = this.app.metaRefresh();
     this.app.save.flushHard();
+    // 只有当日首通才上传今日榜；默认关闭或未授权时服务内部直接跳过
+    if (dailyRes.ok) this.app.leaderboard.submitDaily(this.app.daily.todayKey());
     this.resultInfo = {
       daily: true,
       dailyDate: this.dailyDate,
@@ -1385,6 +1387,8 @@ GameScene.prototype._settle = function () {
   var res = this.app.progress.completeLevel(this.index, { timeMs: this.timeMs, paws: paws });
   var meta2 = this.app.metaRefresh();
   this.app.save.flushHard();
+  // 主线榜只认首次通关数；重玩不改变排名，不重复上传
+  if (res.firstClear) this.app.leaderboard.submitMain();
 
   this.resultInfo = {
     levelIndex: this.index,

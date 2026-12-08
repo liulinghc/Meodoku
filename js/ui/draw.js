@@ -1373,6 +1373,50 @@ function iconTicket(r, cx, cy, size, color) {
   r.line(cx - w * 0.28, cy, cx - w * 0.04, cy, color, Math.max(1.4, size * 0.075), 'round');
 }
 
+/** 好友排行入口：奖杯，杯身 + 双侧把手 + 底座 */
+function iconTrophy(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var w = size * 0.36;
+  var top = cy - size * 0.40;
+  var bowlH = size * 0.34;
+  var lw = Math.max(1.5, size * 0.085);
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 杯身：上宽下收
+  ctx.beginPath();
+  ctx.moveTo(cx - w, top);
+  ctx.lineTo(cx + w, top);
+  ctx.quadraticCurveTo(cx + w, top + bowlH, cx, top + bowlH);
+  ctx.quadraticCurveTo(cx - w, top + bowlH, cx - w, top);
+  ctx.stroke();
+
+  // 双侧把手
+  ctx.beginPath();
+  ctx.arc(cx - w - size * 0.03, top + bowlH * 0.34, size * 0.14,
+    Math.PI * 0.52, Math.PI * 1.48, false);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx + w + size * 0.03, top + bowlH * 0.34, size * 0.14,
+    Math.PI * -0.48, Math.PI * 0.48, false);
+  ctx.stroke();
+
+  // 杯脚与底座
+  ctx.beginPath();
+  ctx.moveTo(cx, top + bowlH);
+  ctx.lineTo(cx, top + bowlH + size * 0.12);
+  ctx.moveTo(cx - size * 0.16, top + bowlH + size * 0.12);
+  ctx.lineTo(cx + size * 0.16, top + bowlH + size * 0.12);
+  ctx.moveTo(cx - size * 0.22, top + bowlH + size * 0.20);
+  ctx.lineTo(cx + size * 0.22, top + bowlH + size * 0.20);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function iconFlame(r, cx, cy, size, color) {
   var ctx = r.ctx;
   var w = size * 0.38;
@@ -1522,6 +1566,7 @@ module.exports = {
   iconPoster: iconPoster,
   iconClock: iconClock,
   iconTicket: iconTicket,
+  iconTrophy: iconTrophy,
   iconFlame: iconFlame,
   iconStar: iconStar,
   iconBag: iconBag,

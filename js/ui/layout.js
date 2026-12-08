@@ -190,6 +190,8 @@ Layout.prototype.home = function () {
     margin: margin,
     topBar: { y: topY, h: topH },
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
+    // 好友排行入口靠金币胶囊右侧，不改动「签到 → 帮助 → 设置」的右侧顺序。
+    rank: { cx: margin + 92 * s + 26 * s, cy: topY + 16 * s, r: 18 * s },
     // 从左到右：签到 → 帮助 → 设置；设置固定在最右侧。
     checkin: { cx: w - margin - 106 * s, cy: topY + 16 * s, r: 18 * s },
     help: { cx: w - margin - 62 * s, cy: topY + 16 * s, r: 18 * s },
@@ -562,6 +564,167 @@ Layout.prototype.shareSheet = function (rowCount) {
   };
 };
 
+/* ---------------- 好友排行 ---------------- */
+
+/**
+ * 好友排行页。
+ * - 开启前：说明卡 + 授权按钮；
+ * - 开启后：两枚标签 + 白卡列表（sharedCanvas 在其中）+ 底部排行设置。
+ * 列表行高/内边距也在这里产出，主域原样下发给开放数据域，避免两边各算一套。
+ */
+Layout.prototype.leaderboard = function () {
+  var p = this.page();
+  var s = p.s;
+  var margin = p.margin;
+  var w = p.w - 2 * margin;
+
+  var tabsH = 36 * s;
+  var tabsY = p.contentY;
+  var tabGap = 6 * s;
+  var tabW = (w - tabGap) / 2;
+  var tabs = {
+    x: margin, y: tabsY, w: w, h: tabsH, gap: tabGap, tabW: tabW,
+    daily: { x: margin, y: tabsY, w: tabW, h: tabsH },
+    main: { x: margin + tabW + tabGap, y: tabsY, w: tabW, h: tabsH }
+  };
+
+  var bottomH = 32 * s;
+  var bottomY = p.bottom - bottomH;
+  var cardY = tabsY + tabsH + 12 * s;
+  var cardH = Math.max(120 * s, bottomY - 10 * s - cardY);
+  var card = { x: margin, y: cardY, w: w, h: cardH };
+  var pad = 8 * s;
+  var rowH = 50 * s;
+  var list = {
+    x: card.x + pad,
+    y: card.y + pad,
+    w: card.w - pad * 2,
+    h: card.h - pad * 2
+  };
+
+  var settingsW = 92 * s;
+  var settingsH = 28 * s;
+
+  var introH = Math.min(382 * s, p.bottom - p.contentY);
+  var introY = p.contentY + Math.max(0, (p.bottom - p.contentY - introH) / 2);
+  var intro = {
+    x: margin, y: introY, w: w, h: introH,
+    icon: { cx: p.w / 2, cy: introY + 52 * s, r: 30 * s },
+    titleY: introY + 100 * s,
+    lineX: margin + 22 * s,
+    lineW: w - 44 * s,
+    lineY: introY + 128 * s,
+    lineH: 21 * s,
+    noteY: introY + introH - 100 * s,
+    cta: {
+      x: margin + 22 * s,
+      y: introY + introH - 74 * s,
+      w: w - 44 * s,
+      h: 46 * s
+    },
+    link: {
+      x: margin + 22 * s,
+      y: introY + introH - 24 * s,
+      w: w - 44 * s,
+      h: 24 * s
+    }
+  };
+
+  return {
+    s: s,
+    w: p.w,
+    h: p.h,
+    margin: margin,
+    topBar: p.topBar,
+    back: p.back,
+    titleY: p.topBar.y + p.topBar.h / 2,
+    refresh: { cx: p.w - margin - 22 * s, cy: p.topBar.y + p.topBar.h / 2, r: 22 * s },
+    tabs: tabs,
+    card: card,
+    list: list,
+    // 开放数据域列表参数：主域设置 sharedCanvas 尺寸后原样下发
+    row: {
+      rowH: rowH,
+      pad: pad,
+      topPad: pad,
+      gap: 10 * s,
+      rankW: 34 * s,
+      rankCX: 17 * s,
+      rankR: 11 * s,
+      avatarSize: 30 * s,
+      rowRadius: 12 * s,
+      selfGap: 18 * s
+    },
+    bottom: {
+      y: bottomY,
+      h: bottomH,
+      noteX: margin,
+      noteY: bottomY + bottomH / 2,
+      settings: {
+        x: p.w - margin - settingsW,
+        y: bottomY + (bottomH - settingsH) / 2,
+        w: settingsW,
+        h: settingsH
+      }
+    },
+    intro: intro
+  };
+};
+
+/** 排行设置底部面板：两行 + 完成按钮 */
+Layout.prototype.rankSheet = function () {
+  var s = this.s;
+  var w = this.w;
+  var h = this.h;
+  var margin = 16 * s;
+  var pad = 12 * s;
+  var titleBlock = 58 * s;
+  var rowH = 60 * s;
+  var rowGap = 8 * s;
+  var doneH = 42 * s;
+  var cardW = w - 2 * margin;
+  var cardH = titleBlock + rowH * 2 + rowGap + 10 * s + doneH + 12 * s;
+  var x = margin;
+  var y = Math.max(this.topInset() + 8 * s,
+    h - this.safeBottom - 12 * s - cardH);
+
+  function row(i, key, label, sub) {
+    var ry = y + titleBlock + i * (rowH + rowGap);
+    return {
+      key: key,
+      x: x + pad,
+      y: ry,
+      w: cardW - pad * 2,
+      h: rowH,
+      labelX: x + pad + 12 * s,
+      labelY: ry + 22 * s,
+      subY: ry + 41 * s,
+      label: label,
+      sub: sub,
+      toggle: {
+        x: x + cardW - pad - 12 * s - 44 * s,
+        y: ry + (rowH - 24 * s) / 2,
+        w: 44 * s,
+        h: 24 * s
+      }
+    };
+  }
+
+  return {
+    s: s,
+    sheet: { x: x, y: y, w: cardW, h: cardH, r: 22 * s },
+    titleY: y + 26 * s,
+    subY: y + 44 * s,
+    rows: [row(0, 'toggle'), row(1, 'delete')],
+    done: {
+      x: x + pad,
+      y: y + cardH - pad - doneH,
+      w: cardW - pad * 2,
+      h: doneH
+    }
+  };
+};
+
 /* ---------------- 关卡地图 ---------------- */
 
 Layout.prototype.levelmap = function () {
@@ -670,6 +833,8 @@ Layout.prototype.daily = function () {
     back: p.back,
     // 每日页分享：入口固定在页头右侧，与返回键对称
     share: { cx: p.w - p.margin - 22 * s, cy: p.topBar.y + p.topBar.h / 2, r: 22 * s },
+    // 好友排行入口在分享左侧，同尺寸圆钮
+    rank: { cx: p.w - p.margin - 68 * s, cy: p.topBar.y + p.topBar.h / 2, r: 22 * s },
     hero: {
       x: p.margin, y: heroY, w: w, h: heroH,
       // 日期印章与猫咪各占右上、右下，互不遮挡文字区

@@ -12,6 +12,7 @@
  *   # 大棋盘/后期关卡：?scene=game&level=300&unlock=1（仅预览放开解锁）
  *   # 对局演示：&demo=marks | conflict | solve | win
  *   # 玩法说明：?scene=guide；子页面：?scene=daily | checkin | album | achievements | shop | settings | privacy
+ *   # 好友排行：?scene=leaderboard（说明页）| &demo=list / main / settings（演示好友榜/设置）
  *
  * 注意：这是近似环境（尺寸固定 375×812、DPR=2），
  * 最终效果以微信开发者工具/真机为准。
@@ -40,6 +41,8 @@ function collect() {
   files.push('levels/index.js');
   files.push('levels/pack-001.js');
   files.push('levels/daily-365.js');
+  // 预览把开放数据域也打进 bundle，用同一套排序/绘制检查好友榜真实效果
+  walk('openDataContext', files);
   return files;
 }
 
@@ -113,6 +116,63 @@ var RUNTIME = String.raw`
   var handlers = {};
   var storage = {};
   var dbKey = 'mdpreview:db';
+  var sharedCanvasEl = document.createElement('canvas');
+  sharedCanvasEl.width = 1;
+  sharedCanvasEl.height = 1;
+  var sharedHandler = null;
+  // 演示用的“自己的托管数据”；开启排行后会被真实存档成绩覆盖
+  var hosted = {
+    md_daily_v1: JSON.stringify({ date: previewToday(), timeMs: 65500, paws: 2, v: 1 }),
+    md_main_v1: JSON.stringify({ cleared: 35, total: 300, v: 1 })
+  };
+
+  function previewToday() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' +
+      (day < 10 ? '0' + day : day);
+  }
+
+  function previewKV(key, obj) {
+    return { key: key, value: JSON.stringify(obj) };
+  }
+
+  function previewRankFriends() {
+    var today = previewToday();
+    return [
+      { openid: 'f_yun', nickname: '云朵', avatarUrl: '',
+        KVDataList: [
+          previewKV('md_daily_v1', { date: today, timeMs: 58200, paws: 3 }),
+          previewKV('md_main_v1', { cleared: 48, total: 300 })
+        ] },
+      { openid: 'f_tang', nickname: '糖糖', avatarUrl: '',
+        KVDataList: [
+          previewKV('md_daily_v1', { date: today, timeMs: 61700, paws: 2 }),
+          previewKV('md_main_v1', { cleared: 72, total: 300 })
+        ] },
+      { openid: 'f_mian', nickname: '棉花', avatarUrl: '',
+        KVDataList: [
+          previewKV('md_daily_v1', { date: today, timeMs: 74400, paws: 1 }),
+          previewKV('md_main_v1', { cleared: 31, total: 300 })
+        ] },
+      { openid: 'f_juzi', nickname: '橘子汽水', avatarUrl: '',
+        KVDataList: [
+          previewKV('md_daily_v1', { date: '2000-01-01', timeMs: 30000, paws: 3 }),
+          previewKV('md_main_v1', { cleared: 120, total: 300 })
+        ] },
+      { openid: 'f_budian', nickname: '布丁', avatarUrl: '',
+        KVDataList: [
+          previewKV('md_daily_v1', { date: today, timeMs: 68900, paws: 3 }),
+          previewKV('md_main_v1', { cleared: 72, total: 300 })
+        ] },
+      { openid: 'f_sesame', nickname: '芝麻', avatarUrl: '',
+        KVDataList: [
+          previewKV('md_daily_v1', { date: today, timeMs: 92000, paws: 2 }),
+          previewKV('md_main_v1', { cleared: 8, total: 300 })
+        ] }
+    ];
+  }
 
   try {
     var raw = window.localStorage.getItem(dbKey);
@@ -167,6 +227,58 @@ var RUNTIME = String.raw`
     onUnhandledRejection: function (fn) { handlers.rejection = fn; },
     onMemoryWarning: function (fn) { handlers.memory = fn; },
     vibrateShort: function () {},
+    // 好友排行桩：主域与开放数据域共用同一 wx 对象，消息同步投递；
+    // 好友数据是演示值，自己先给一份演示成绩，开启后会按真实进度重传。
+    getOpenDataContext: function () {
+      return {
+        canvas: sharedCanvasEl,
+        postMessage: function (msg) {
+          if (sharedHandler) sharedHandler(msg);
+        }
+      };
+    },
+    getSharedCanvas: function () { return sharedCanvasEl; },
+    onMessage: function (fn) { sharedHandler = fn; },
+    getSetting: function (o) {
+      if (o && o.success) o.success({ authSetting: { 'scope.WxFriendInteraction': true } });
+    },
+    authorize: function (o) {
+      if (o && o.success) o.success({});
+    },
+    openSetting: function (o) {
+      if (o && o.success) o.success({ authSetting: { 'scope.WxFriendInteraction': true } });
+    },
+    getNetworkType: function (o) {
+      if (o && o.success) o.success({ networkType: 'wifi' });
+    },
+    setUserCloudStorage: function (o) {
+      var list = (o && o.KVDataList) || [];
+      for (var i = 0; i < list.length; i++) hosted[list[i].key] = list[i].value;
+      if (o && o.success) o.success({});
+    },
+    removeUserCloudStorage: function (o) {
+      var keys = (o && o.keyList) || [];
+      for (var i = 0; i < keys.length; i++) delete hosted[keys[i]];
+      if (o && o.success) o.success({});
+    },
+    getUserCloudStorage: function (o) {
+      var list = [];
+      for (var k in hosted) {
+        if (Object.prototype.hasOwnProperty.call(hosted, k)) {
+          list.push({ key: k, value: hosted[k] });
+        }
+      }
+      if (o && o.success) o.success({ KVDataList: list });
+    },
+    getFriendCloudStorage: function (o) {
+      if (o && o.success) o.success({ data: previewRankFriends() });
+    },
+    getUserInfo: function (o) {
+      if (o && o.success) {
+        o.success({ data: [{ openId: 'self', nickName: '我', avatarUrl: '' }] });
+      }
+    },
+    createImage: function () { return document.createElement('img'); },
     // 预览专用音效桩：普通 HTMLAudio，路径相对 preview/ 回到项目根。
     createInnerAudioContext: function () {
       var el = null;
@@ -248,6 +360,8 @@ var RUNTIME = String.raw`
 
   var app = load('js/main.js').start();
   window.__app = app;
+  // 开放数据域入口在真实小游戏里由微信加载；预览里手动注册 onMessage
+  load('openDataContext/index.js');
 
   var scene = q.get('scene');
   // 直接打开某个演示场景时，先收起首次启动的玩法说明，避免返回键回到说明页
@@ -264,7 +378,7 @@ var RUNTIME = String.raw`
     }
   } else if (app && scene === 'guide') {
     if (!app.sm.top() || app.sm.top().sceneName !== 'guide') app.sm.push('guide');
-  } else if (app && /^(daily|checkin|album|achievements|shop|settings|privacy)$/.test(scene || '')) {
+  } else if (app && /^(daily|checkin|album|achievements|shop|settings|privacy|leaderboard)$/.test(scene || '')) {
     // 图鉴预览：?scene=album&demo=all 解锁全部 16 只猫，方便检查猫头差异
     if (scene === 'album' && q.get('demo') === 'all') {
       var catList = load('js/data/cats.js').all;
@@ -273,7 +387,19 @@ var RUNTIME = String.raw`
       }
       app.save.data.collection.equipped = catList[0].id;
     }
+    // 排行预览：list/main/settings 直接进入已开启状态，并用演示成绩保住“我”这一行
+    if (scene === 'leaderboard' && /^(list|main|settings)$/.test(q.get('demo') || '')) {
+      app.save.data.settings.leaderboardOptIn = true;
+      app.leaderboard.syncAll = function (cb) { if (cb) cb(true); };
+    }
     app.sm.push(scene);
+    if (scene === 'leaderboard') {
+      var rankScene = app.sm.top();
+      if (rankScene && rankScene.sceneName === 'leaderboard') {
+        if (q.get('demo') === 'main') rankScene._switchBoard('main');
+        if (q.get('demo') === 'settings') rankScene._openSettingsPanel();
+      }
+    }
   } else if (app && scene === 'game') {
     var level = parseInt(q.get('level') || '1', 10);
     // ?unlock=1 仅供预览直接检查大棋盘/后期关卡，不改变游戏内解锁逻辑

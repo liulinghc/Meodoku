@@ -147,6 +147,10 @@ HomeScene.prototype._renderTop = function (r) {
     color: th.color.text
   });
 
+  // 好友排行：金币胶囊右侧的奖杯圆钮
+  draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
+    draw.iconTrophy, 19 * s, th.color.text);
+
   // 设置
   draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
     draw.iconGear, 19 * s, th.color.text);
@@ -401,6 +405,10 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
   }
   if (hit.inCircleLoose(x, y, L.checkin)) {
     app.sm.push('checkin');
+    return;
+  }
+  if (hit.inCircleLoose(x, y, L.rank)) {
+    app.sm.push('leaderboard');
     return;
   }
   if (hit.inCircleLoose(x, y, L.gear)) {
