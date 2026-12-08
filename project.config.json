@@ -17,6 +17,7 @@
     "checkSiteMap": false,
     "uploadWithSourceMap": true,
     "compileHotReLoad": false,
+    "preloadBackgroundData": false,
     "lazyloadPlaceholderEnable": false,
     "packNpmManually": false,
     "enableEngineNative": false,

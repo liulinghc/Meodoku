@@ -300,6 +300,21 @@ open "preview/index.html?scene=leaderboard&demo=settings"    # 排行设置面�
 
 `preview/` 是演示产物，已在 `packOptions.ignore` 中排除。
 
+### 控制台出现 `backgroundfetch privacy fail`
+
+本游戏没有调用 `wx.getBackgroundFetchData`，也没有配置数据预拉取、周期性更新或
+任何自建服务器；这条日志来自微信基础库/开发者工具自身的预拉取隐私探针，
+不是玩法代码抛出的异常，`errno 101 / jsapi invalid request data` 表示该内部调用
+缺少 `fetchType`。处理顺序：
+
+1. 开发者工具「详情 → 本地设置」取消“启用数据预拉取”，清缓存后重新编译；
+   `project.config.json` 已显式关闭 `preloadBackgroundData`。
+2. 若仍出现，在「详情 → 本地设置 → 调试基础库」切到 3.0.0 再试，排除基础库回归。
+3. 公众平台按 `docs/01-产品方案与技术架构.md` §A.6 更新《用户隐私保护指引》，
+   并开启官方隐私授权弹窗；好友榜读取好友成绩、保存海报写入相册依赖该配置。
+4. 真机预览确认玩法、排行、分享是否正常；功能正常时该日志不影响游戏。
+   不要在代码里 hook/屏蔽 `wx`，也不要把数据预拉取接到任何服务器。
+
 ## 约定（改代码前先看）
 
 - **数值/文案/颜色**：分别改 `js/data/config.js`、`js/data/copy.js`、`js/data/theme.js`，
@@ -615,4 +630,4 @@ open "preview/index.html?scene=leaderboard&demo=settings"    # 排行设置面�
 好友排行当前只做了 Node 同步桩与浏览器预览：真机授权弹窗、好友头像加载、
 不同基础库的 sharedCanvas / 托管读写 / 删除重试仍需抽测；微信后台
 《用户隐私保护指引》需按 `docs/01-产品方案与技术架构.md` §A.6 勾选
-（微信昵称头像、好友成绩、相册仅写入）。
+（微信昵称头像、好友成绩、相册仅写入），并在后台开启官方隐私授权弹窗。
