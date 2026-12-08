@@ -147,7 +147,7 @@ HomeScene.prototype._renderTop = function (r) {
     color: th.color.text
   });
 
-  // 好友排行：金币胶囊右侧的奖杯圆钮
+  // 好友排行：金币胶囊下方的奖杯圆钮
   draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
     draw.iconTrophy, 19 * s, th.color.text);
 

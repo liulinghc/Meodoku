@@ -196,8 +196,9 @@ Layout.prototype.home = function () {
     margin: margin,
     topBar: { y: topY, h: topH },
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
-    // 好友排行入口靠金币胶囊右侧，与右侧竖列分开。
-    rank: { cx: margin + 92 * s + 26 * s, cy: topY + 16 * s, r: 18 * s },
+    // 好友排行入口竖放在金币胶囊下方，与金币图标同一竖列；
+    // 左列单独成列，不占右侧设置/签到/游戏圈的位置。
+    rank: { cx: margin + 18 * s, cy: topY + 62 * s, r: 18 * s },
     gear: { cx: colX, cy: colTop, r: 18 * s },
     checkin: { cx: colX, cy: colTop + colGap, r: 18 * s },
     gameClub: { cx: colX, cy: colTop + colGap * 2, r: 18 * s },

@@ -3659,11 +3659,13 @@ check('排行上传与删除不改变金币和提示券',
   app.progress.coins() === rankCoins0 &&
   app.progress.tickets() === rankTickets0);
 
-// 页面入口几何：首页在金币右侧、签到左侧；每日页在分享左侧
+// 页面入口几何：首页奖杯竖放在金币下方；每日页在分享左侧
 var rankHomeL = app.layout.home();
-check('首页排行入口不压金币与签到圆钮',
-  rankHomeL.rank.cx - rankHomeL.rank.r > rankHomeL.coin.x + rankHomeL.coin.w &&
-  rankHomeL.checkin.cx - rankHomeL.checkin.r > rankHomeL.rank.cx + rankHomeL.rank.r);
+check('首页排行奖杯竖放在金币下方且不与右列重叠',
+  rankHomeL.rank.cy - rankHomeL.rank.r > rankHomeL.coin.y + rankHomeL.coin.h &&
+  Math.abs(rankHomeL.rank.cx - (rankHomeL.coin.x + 18 * rankHomeL.s)) < 0.001 &&
+  rankHomeL.rank.cx - rankHomeL.rank.r >= rankHomeL.margin - 0.5 &&
+  rankHomeL.gear.cx - rankHomeL.gear.r > rankHomeL.rank.cx + rankHomeL.rank.r);
 var rankDailyL = app.layout.daily();
 check('每日页排行入口在分享左侧且不重叠',
   rankDailyL.share.cx - rankDailyL.share.r >
@@ -4293,8 +4295,9 @@ check('小屏排行设置面板在屏内且按钮不重叠',
     sRankSheet.sheet.y + sRankSheet.sheet.h + 0.5);
 var sHomeL = small.home();
 var sDailyL = small.daily();
-check('小屏首页与每日页排行入口互不挤压',
-  sHomeL.rank.cx - sHomeL.rank.r > sHomeL.coin.x + sHomeL.coin.w &&
+check('小屏首页奖杯在金币下方且与每日页入口互不挤压',
+  sHomeL.rank.cy - sHomeL.rank.r > sHomeL.coin.y + sHomeL.coin.h &&
+  sHomeL.rank.cx - sHomeL.rank.r >= 0 &&
   sHomeL.checkin.cx - sHomeL.checkin.r > sHomeL.rank.cx + sHomeL.rank.r &&
   sDailyL.share.cx - sDailyL.share.r >
     sDailyL.rank.cx + sDailyL.rank.r &&
