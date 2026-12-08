@@ -129,6 +129,27 @@ ResultScene.prototype.render = function (r) {
   this._renderStats(r, info);
   this._renderReward(r, info);
   this._renderButtons(r, info);
+  this._renderShare(r);
+};
+
+/** 分享入口随按钮阶段出现；动画期间不画也不接收点击 */
+ResultScene.prototype._shareVisible = function () {
+  return this.app.motionOff() || this.t >= STAGE.buttons;
+};
+
+ResultScene.prototype._renderShare = function (r) {
+  if (!this._shareVisible()) return;
+  var th = this.app.theme;
+  var s = this.app.layout.s;
+  var b = this.L.share;
+  draw.softShadow(r, b.cx - b.r, b.cy - b.r, b.r * 2, b.r * 2, b.r);
+  draw.iconCircle(r, b.cx, b.cy, b.r, th.color.card, draw.iconShare,
+    18 * s, th.color.text);
+};
+
+ResultScene.prototype.shareContext = function () {
+  if (!this.info) return null;
+  return this.app.share.resultContext(this.info);
 };
 
 ResultScene.prototype._renderCat = function (r) {
@@ -621,6 +642,11 @@ ResultScene.prototype.onTouchEnd = function (x, y, isTap) {
   var L = this.L;
   if (!L) return;
   var info = this.info || {};
+
+  if (this._shareVisible() && hit.inCircleLoose(x, y, L.share, 6)) {
+    this.app.share.openForResult(info);
+    return;
+  }
 
   if (hit.inRect(x, y, L.cta)) {
     if (info.daily) this._toHome();

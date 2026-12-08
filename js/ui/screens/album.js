@@ -27,7 +27,9 @@ function AlbumScene(app) {
 }
 
 AlbumScene.prototype.enter = function (params) {
-  this.selected = (params && params.catId) || null;
+  var id = params && params.catId;
+  // 深链只允许打开已解锁且真实存在的猫，防止伪造 query 触发越权详情
+  this.selected = id && cats.has(id) && this.app.collection.isUnlocked(id) ? id : null;
   this.cells = [];
   this.t = 0;
   this.detailT = 0;
@@ -200,6 +202,11 @@ AlbumScene.prototype._rarityName = function (cat) {
   return copy.rarityNames[cat.rarity] || '';
 };
 
+AlbumScene.prototype.shareContext = function () {
+  if (!this.selected) return null;
+  return this.app.share.albumContext(cats.get(this.selected));
+};
+
 AlbumScene.prototype._conditionText = function (cat) {
   var app = this.app;
   var c = app.collection.conditionOf(cat);
@@ -239,6 +246,11 @@ AlbumScene.prototype._renderDetail = function (r) {
 
   r.circle(D.close.cx, D.close.cy, D.close.r, th.color.bgSunken);
   draw.xMark(r, D.close.cx, D.close.cy, 12 * s, th.color.textSoft);
+
+  if (unlocked) {
+    r.circle(D.share.cx, D.share.cy, D.share.r, th.color.bgSunken);
+    draw.iconShare(r, D.share.cx, D.share.cy, 16 * s, th.color.text);
+  }
 
   draw.catFace(r, D.cat.cx, D.cat.cy, D.cat.size, cat, { alpha: unlocked ? 1 : 0.28 });
   if (!unlocked) {
@@ -332,6 +344,10 @@ AlbumScene.prototype.onTouchEnd = function (x, y, isTap) {
 
   if (this.selected) {
     var D = L.detail;
+    if (app.collection.isUnlocked(this.selected) && hit.inCircleLoose(x, y, D.share, 6)) {
+      app.share.open(app.share.albumContext(cats.get(this.selected)));
+      return;
+    }
     if (hit.inCircleLoose(x, y, D.close, 6) || !hit.inRect(x, y, D)) {
       this.selected = null;
       this.detailAction = '';

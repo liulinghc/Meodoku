@@ -26,6 +26,10 @@ DailyScene.prototype.update = function (dt) {
   this.t += dt;
 };
 
+DailyScene.prototype.shareContext = function () {
+  return this.app.share.dailyContext(this.app.daily.status());
+};
+
 /** 历史格子的盖章回弹：按列错峰，只做视觉 */
 DailyScene.prototype._stampScale = function (i) {
   var p = uiKit.clamp01((this.t - 0.12 - i * 0.05) / 0.26);
@@ -61,6 +65,7 @@ DailyScene.prototype._renderTop = function (r) {
   var L = this.L;
 
   draw.iconCircle(r, L.back.cx, L.back.cy, L.back.r, th.color.card, draw.iconBack, 20 * s, th.color.text);
+  draw.iconCircle(r, L.share.cx, L.share.cy, L.share.r, th.color.card, draw.iconShare, 20 * s, th.color.text);
 
   r.text(copy.dailyTitle, r.w / 2, L.topBar.y + L.topBar.h / 2, {
     size: th.font.pageTitle,
@@ -283,6 +288,11 @@ DailyScene.prototype.onTouchEnd = function (x, y, isTap) {
 
   if (hit.inCircleLoose(x, y, L.back, 4)) {
     app.sm.pop();
+    return;
+  }
+
+  if (hit.inCircleLoose(x, y, L.share, 4)) {
+    app.share.open(app.share.dailyContext(app.daily.status()));
     return;
   }
 

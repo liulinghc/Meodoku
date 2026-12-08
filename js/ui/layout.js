@@ -505,9 +505,60 @@ Layout.prototype.result = function () {
       }
     },
     reward: { cy: statsTop + statsH + 30 * s },
+    // 右上角分享圆钮：与首页圆钮同尺寸，已在微信胶囊下方
+    share: { cx: w - margin - 18 * s, cy: topY + 18 * s, r: 18 * s },
     cta: { x: margin, y: ctaY, w: w - 2 * margin, h: ctaH },
     ctaDepth: 4 * s,
     map: { x: margin, y: ctaY + ctaH + gap, w: w - 2 * margin, h: mapH }
+  };
+};
+
+/* ---------------- 分享面板 ---------------- */
+
+/**
+ * 底部分享面板。rowCount 只允许 1–2 行：
+ * 好友卡片始终存在；海报不可用时只显示一行，不留空按钮。
+ */
+Layout.prototype.shareSheet = function (rowCount) {
+  var s = this.s;
+  var w = this.w;
+  var h = this.h;
+  var margin = 16 * s;
+  var rows = rowCount === 1 ? 1 : 2;
+  var rowH = 56 * s;
+  var rowGap = 8 * s;
+  var cancelH = 42 * s;
+  var titleBlock = 58 * s;
+  var cardW = w - 2 * margin;
+  var cardH = titleBlock + rows * rowH + (rows - 1) * rowGap +
+    10 * s + cancelH + 12 * s;
+  var x = margin;
+  var y = Math.max(this.topInset() + 8 * s,
+    h - this.safeBottom - 12 * s - cardH);
+
+  var rowX = x + 12 * s;
+  var rowW = cardW - 24 * s;
+  var rowsY = y + titleBlock;
+  var list = [];
+  for (var i = 0; i < rows; i++) {
+    var ry = rowsY + i * (rowH + rowGap);
+    list.push({
+      x: rowX, y: ry, w: rowW, h: rowH,
+      icon: { cx: rowX + 26 * s, cy: ry + rowH / 2, r: 16 * s },
+      titleY: ry + 21 * s,
+      subY: ry + 38 * s,
+      textX: rowX + 52 * s
+    });
+  }
+  var cancelY = rowsY + rows * rowH + (rows - 1) * rowGap + 10 * s;
+
+  return {
+    s: s,
+    sheet: { x: x, y: y, w: cardW, h: cardH, r: 22 * s },
+    titleY: y + 26 * s,
+    subY: y + 44 * s,
+    rows: list,
+    cancel: { x: rowX, y: cancelY, w: rowW, h: cancelH }
   };
 };
 
@@ -617,6 +668,8 @@ Layout.prototype.daily = function () {
     margin: p.margin,
     topBar: p.topBar,
     back: p.back,
+    // 每日页分享：入口固定在页头右侧，与返回键对称
+    share: { cx: p.w - p.margin - 22 * s, cy: p.topBar.y + p.topBar.h / 2, r: 22 * s },
     hero: {
       x: p.margin, y: heroY, w: w, h: heroH,
       // 日期印章与猫咪各占右上、右下，互不遮挡文字区
@@ -768,6 +821,8 @@ Layout.prototype.album = function () {
       w: dCardW,
       h: dCardH,
       close: { cx: dCardX + dCardW - 24 * s, cy: dCardY + 24 * s, r: 16 * s },
+      // 已解锁猫的分享圆钮，与右上角关闭对称，避免挡住猫头
+      share: { cx: dCardX + 24 * s, cy: dCardY + 24 * s, r: 16 * s },
       cat: { cx: p.w / 2, cy: dCardY + 118 * s, size: 132 * s },
       nameY: dCardY + 202 * s,
       titleY: dCardY + 228 * s,

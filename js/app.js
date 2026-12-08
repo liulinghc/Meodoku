@@ -27,6 +27,7 @@ var Toast = require('./ui/widgets/toast');
 var TouchFx = require('./ui/widgets/touch-fx');
 var Transition = require('./ui/transition');
 var Debug = require('./ui/debug');
+var Share = require('./ui/share');
 
 var HomeScene = require('./ui/screens/home');
 var GuideScene = require('./ui/screens/guide');
@@ -41,6 +42,7 @@ var ShopScene = require('./ui/screens/shop');
 var SettingsScene = require('./ui/screens/settings');
 var PrivacyScene = require('./ui/screens/privacy');
 var ConfirmScene = require('./ui/screens/confirm');
+var ShareScene = require('./ui/screens/share');
 
 function App() {
   this.env = envMod.read();
@@ -71,6 +73,7 @@ function App() {
 
   this.sm = new SceneManager(this);
   this.input = new Input(this.sm);
+  this.share = new Share(this);
   this.ticker = null;
   this.frames = 0;
 
@@ -93,6 +96,7 @@ App.prototype._register = function () {
   this.sm.register('settings', function (app) { return new SettingsScene(app); });
   this.sm.register('privacy', function (app) { return new PrivacyScene(app); });
   this.sm.register('confirm', function (app) { return new ConfirmScene(app); });
+  this.sm.register('share', function (app) { return new ShareScene(app); });
 };
 
 /** 设置变更后立即生效：音效开关 + 左手工具栏。 */
@@ -135,15 +139,20 @@ App.prototype.start = function () {
       self.audio.stopAll();
       self.save.flushHard();
     },
-    onShow: function () {
+    onShow: function (options) {
       self.daily.noteSeen();
       self.metaRefresh();
+      // 从分享卡进入 / 切回前台时，才按 query 路由到可达页面
+      self.share.handleShow(options);
     },
     onError: function (err) { logger.error(err); }
   });
 
   this.sm.push('home');
   if (!this.save.data.guideSeen) this.sm.push('guide');
+
+  this.share.bindMenu();
+  this.share.handleLaunch();
 
   this.ticker = new Ticker(function (dt) { self.frame(dt); });
   this.ticker.start();

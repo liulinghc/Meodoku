@@ -1280,6 +1280,71 @@ function iconCheckin(r, cx, cy, size, color) {
   ctx.restore();
 }
 
+/** 分享入口：托盘 + 向上箭头 */
+function iconShare(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var w = size * 0.62;
+  var h = size * 0.34;
+  var x = cx - w / 2;
+  var y = cy + h * 0.20;
+  var lw = Math.max(1.5, size * 0.10);
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 托盘：上沿开口，底部圆角
+  ctx.beginPath();
+  ctx.moveTo(x, cy + size * 0.06);
+  ctx.lineTo(x, y + h * 0.50);
+  ctx.quadraticCurveTo(x, y + h, x + w * 0.20, y + h);
+  ctx.lineTo(x + w * 0.80, y + h);
+  ctx.quadraticCurveTo(x + w, y + h, x + w, y + h * 0.50);
+  ctx.lineTo(x + w, cy + size * 0.06);
+  ctx.stroke();
+
+  // 向上箭头
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + size * 0.18);
+  ctx.lineTo(cx, cy - size * 0.40);
+  ctx.moveTo(cx - size * 0.20, cy - size * 0.20);
+  ctx.lineTo(cx, cy - size * 0.42);
+  ctx.lineTo(cx + size * 0.20, cy - size * 0.20);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** 海报入口：相框 + 小爪印，与分享托盘区分 */
+function iconPoster(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var w = size * 0.62;
+  var h = size * 0.54;
+  var x = cx - w / 2;
+  var y = cy - h / 2 + size * 0.02;
+  var lw = Math.max(1.4, size * 0.075);
+
+  r.strokeRoundRect(x, y, w, h, size * 0.10, color, lw);
+
+  r.circle(x + w * 0.26, y + h * 0.28, size * 0.055, color);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.12, y + h * 0.78);
+  ctx.lineTo(x + w * 0.38, y + h * 0.50);
+  ctx.lineTo(x + w * 0.56, y + h * 0.68);
+  ctx.lineTo(x + w * 0.72, y + h * 0.54);
+  ctx.lineTo(x + w * 0.90, y + h * 0.78);
+  ctx.stroke();
+  ctx.restore();
+
+  iconPaw(r, cx, y + h * 0.80, size * 0.24, color);
+}
+
 function iconClock(r, cx, cy, size, color) {
   var ctx = r.ctx;
   var rad = size * 0.38;
@@ -1453,6 +1518,8 @@ module.exports = {
   iconLeftHand: iconLeftHand,
   iconCalendar: iconCalendar,
   iconCheckin: iconCheckin,
+  iconShare: iconShare,
+  iconPoster: iconPoster,
   iconClock: iconClock,
   iconTicket: iconTicket,
   iconFlame: iconFlame,

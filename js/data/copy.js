@@ -336,8 +336,8 @@ module.exports = {
 
   // 隐私政策
   privacyTitle: '隐私政策',
-  privacyUpdated: '更新日期：2026-12-07 · 适用于《喵喵迷阵》微信小游戏',
-  privacyIntro: '《喵喵迷阵》是一款离线单机小游戏。我们只保留让游戏正常运行所必需的数据，并尽量让这些数据留在你的设备上。',
+  privacyUpdated: '更新日期：2026-12-08 · 适用于《喵喵迷阵》微信小游戏',
+  privacyIntro: '《喵喵迷阵》是一款离线单机小游戏。我们只保留让游戏正常运行所必需的数据，并尽量让这些数据留在你的设备上。分享功能只在你主动操作时触发。',
   privacySections: [
     {
       title: '1. 我们不收集个人信息',
@@ -348,26 +348,84 @@ module.exports = {
       body: '关卡进度、金币、提示券、补签卡、猫咪图鉴、成就、每日挑战、签到记录与偏好设置，都保存在当前设备的微信小游戏本地缓存中，不会上传到服务器。清除微信缓存、删除小游戏或更换设备后，这些数据可能无法恢复。'
     },
     {
-      title: '3. 不需要联网',
-      body: '核心玩法完全离线运行。当前版本不包含账号登录、云存档、排行榜、社交分享、广告、支付或第三方统计服务，也不会向第三方提供游戏数据。微信客户端为运行小游戏所需的必要基础信息，由微信平台按其隐私政策处理。'
+      title: '3. 核心玩法离线运行',
+      body: '闯关、每日挑战、签到、图鉴、成就与商店等核心玩法都完全离线运行，不依赖服务器。当前版本不包含账号登录、云存档、排行榜、广告、支付或第三方统计服务，也不会向第三方提供游戏数据。微信客户端为运行小游戏所需的必要基础信息，由微信平台按其隐私政策处理。'
     },
     {
-      title: '4. 设备能力',
-      body: '音效通过设备扬声器播放，并遵循系统静音设置。游戏不会读取与玩法无关的设备信息，也不会在后台采集或上传任何数据。'
+      title: '4. 分享功能（由你主动触发）',
+      body: '你可以主动点击游戏内的分享按钮，或在微信右上角菜单中选择转发。分享卡片由本机实时绘制，只包含关卡、用时、步数、连胜、图鉴完成度等游戏数据，不包含昵称、头像、手机号或位置信息。分享内容不会上传到我们的服务器，我们也无法获知你分享给了谁。转发由微信提供并需要联网，只有在你主动操作时才会调用；不分享不影响任何玩法与奖励。'
     },
     {
-      title: '5. 未成年人',
-      body: '游戏不收集任何个人信息，也不包含内购、广告或社交功能，适合全年龄使用。'
+      title: '5. 设备能力',
+      body: '音效通过设备扬声器播放，并遵循系统静音设置。只有在你主动保存分享海报时，才会请求将图片写入系统相册；游戏不会读取相册内容，也不会读取与玩法无关的设备信息，或在后台采集、上传任何数据。'
     },
     {
-      title: '6. 政策更新',
+      title: '6. 未成年人',
+      body: '游戏不收集任何个人信息，也不包含内购、广告、陌生人社交、好友关系链或排行榜，适合全年龄使用。分享只在玩家主动操作时触发，不会自动发送。'
+    },
+    {
+      title: '7. 政策更新',
       body: '如果未来增加联网、广告或账号功能，我们会在功能上线前更新本政策，并在需要时单独征得你的同意。'
     },
     {
-      title: '7. 联系我们',
+      title: '8. 联系我们',
       body: '如对本政策有疑问，可通过微信小游戏菜单中的「反馈与投诉」入口提交。'
     }
   ],
+
+  // 分享（P1–P3）：文案只包含游戏数据，不出现昵称/头像等个人信息
+  shareBrand: '喵喵迷阵',
+  shareTagline: '猫咪逻辑方阵',
+  shareFoot: '微信搜索「喵喵迷阵」',
+  shareFootSub: '离线可玩 · 不收集个人信息',
+  shareLabelLevel: '主线关卡',
+  shareLabelDaily: '每日挑战',
+  shareLabelAlbum: '猫咪图鉴',
+  shareLabelChapter: '章节达成',
+  shareLevelHead: '第 %d 关',
+  shareChapterHead: '第 %d 章',
+  shareDailyHead: '每日挑战',
+  shareAlbumHead: '猫咪图鉴',
+  shareCleared: '通关啦',
+  shareChapterDone: '章节完成',
+  shareToday: '今日谜题',
+  shareDateTitle: '%d月%d日',
+  shareStreakPill: '连胜 %d 天',
+  shareBestStreak: '最佳 %d 天',
+  shareTotalDays: '累计 %d 天',
+  shareCollected: '已收集 %d / %d',
+  shareStatTime: '用时',
+  shareStatMoves: '步数',
+  shareStatPaws: '猫爪',
+  shareStatStreak: '连胜',
+  shareStatDays: '累计天数',
+  shareStatBoard: '棋盘',
+  shareStatDiff: '难度',
+  shareBoardSize: '%d × %d',
+  shareChapterRange: '主线关卡 · 第 %d–%d 关',
+  shareLevelTitle: '我在《喵喵迷阵》通关第 %d 关，用时 %s！',
+  shareChapterTitle: '我完成了《喵喵迷阵》第 %d 章！',
+  shareDailyTitle: '我在《喵喵迷阵》完成了 %s 的每日挑战，连胜 %d 天！',
+  shareDailyOpenTitle: '今天的《喵喵迷阵》每日挑战，来一起解谜？',
+  shareAlbumTitle: '我在《喵喵迷阵》解锁了猫咪「%s」！',
+  shareDefaultTitle: '《喵喵迷阵》——猫咪逻辑方阵，离线也能玩！',
+  shareSheetTitle: '分享一下',
+  shareSheetSub: '分享图只包含游戏数据，不含个人信息',
+  shareFriend: '发送给好友',
+  shareFriendSub: '通关卡片 · 5:4',
+  sharePoster: '分享海报',
+  sharePosterSave: '保存海报',
+  sharePosterSub: '竖版海报 · 可分享或存相册',
+  sharePosterSaveSub: '竖版海报 · 保存到相册',
+  shareCancel: '取消',
+  sharePreparing: '正在生成分享图…',
+  shareOffline: '分享需要网络连接',
+  shareUnsupported: '当前微信版本暂不支持分享',
+  sharePosterSaved: '海报已保存到相册',
+  sharePosterDenied: '未获得相册权限，未保存海报',
+  sharePosterFail: '保存失败，请稍后再试',
+  sharePosterUnsupported: '当前微信版本暂不支持海报',
+  shareLockedChapter: '分享的章节尚未解锁',
 
   // 首次付费排除确认
   excludeConfirmTitle: '要自动排除空格吗？',

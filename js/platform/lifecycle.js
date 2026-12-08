@@ -9,7 +9,10 @@ function bind(hooks) {
 
   try {
     if (wx.onHide && hooks.onHide) wx.onHide(hooks.onHide);
-    if (wx.onShow && hooks.onShow) wx.onShow(hooks.onShow);
+    // onShow 的启动参数（含分享 query）必须透传，否则分享深链无法识别
+    if (wx.onShow && hooks.onShow) {
+      wx.onShow(function (options) { hooks.onShow(options); });
+    }
     if (wx.onError && hooks.onError) wx.onError(function (err) { hooks.onError(err); });
     if (wx.onUnhandledRejection && hooks.onError) {
       wx.onUnhandledRejection(function (res) { hooks.onError(res && res.reason); });

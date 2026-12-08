@@ -6,7 +6,7 @@
  *   4×4–9×9 正式关卡包（唯一解/档位/去重/紧凑解码）/ 运行时规则判胜 /
  *   三场景+结算渲染 / 触摸交互 / 提示与资源 / 重开与冲突反馈 /
  *   计时与猫爪评分 / 结算奖励与导航 / 存档落盘与重载 /
- *   S5 每日挑战/签到/图鉴/成就/商店 服务与页面流程 / 小屏布局
+ *   S5 每日挑战/签到/图鉴/成就/商店 服务与页面流程 / 分享卡片与安全深链 / 小屏布局
  *
  * 说明：Canvas 是桩实现，这里只看"逻辑与坐标是否正确、有没有抛异常"，
  * 真实帧率必须在开发者工具真机调试里看。
@@ -21,6 +21,15 @@ var fs = require('fs');
 var store = {};
 var handlers = {};
 var audioLog = [];
+var networkType = 'wifi';
+var tempSeq = 0;
+var shareLog = {
+  direct: [],
+  imageMenu: [],
+  albumSaves: [],
+  tempSizes: [],
+  menu: null
+};
 
 function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
@@ -52,6 +61,10 @@ function FakeCanvas(w, h) {
   this._ctx = new FakeCtx();
 }
 FakeCanvas.prototype.getContext = function () { return this._ctx; };
+FakeCanvas.prototype.toTempFilePath = function (opts) {
+  shareLog.tempSizes.push([this.width, this.height]);
+  opts.success({ tempFilePath: '/tmp/share-' + (++tempSeq) + '.jpg' });
+};
 
 global.wx = {
   createCanvas: function () { return new FakeCanvas(375, 812); },
@@ -82,6 +95,23 @@ global.wx = {
   onUnhandledRejection: function (fn) { handlers.rejection = fn; },
   onMemoryWarning: function (fn) { handlers.memory = fn; },
   vibrateShort: function () {},
+  // 分享桩：不真正打开微信面板，只记录 payload 与参数
+  shareAppMessage: function (payload) { shareLog.direct.push(payload); },
+  showShareMenu: function (opts) { shareLog.menu = opts; },
+  onShareAppMessage: function (fn) { handlers.shareApp = fn; },
+  onShareTimeline: function (fn) { handlers.shareTimeline = fn; },
+  getNetworkType: function (opts) {
+    if (opts && opts.success) opts.success({ networkType: networkType });
+  },
+  getLaunchOptionsSync: function () { return { query: {} }; },
+  showShareImageMenu: function (opts) {
+    shareLog.imageMenu.push(opts.path);
+    if (opts.success) opts.success({});
+  },
+  saveImageToPhotosAlbum: function (opts) {
+    shareLog.albumSaves.push(opts.filePath);
+    if (opts.success) opts.success({});
+  },
   // 音效桩：只记录播放了哪个文件，不真正发声
   createInnerAudioContext: function () {
     var ctx = {
@@ -440,6 +470,29 @@ check('首页有绘制调用', app.renderer.ctx.ops > 100, 'ops=' + app.renderer
 check('游戏名称更新为喵喵迷阵',
   copyMod.title === '喵喵迷阵' &&
   require('../js/data/config').APP_NAME === '喵喵迷阵');
+
+// 分享菜单：右上角好友转发 + 朋友圈（API 存在时）一次注册完成
+check('右上角分享菜单注册好友与朋友圈',
+  typeof handlers.shareApp === 'function' &&
+  typeof handlers.shareTimeline === 'function' &&
+  !!shareLog.menu &&
+  shareLog.menu.withShareTicket === false &&
+  shareLog.menu.menus.indexOf('shareAppMessage') !== -1 &&
+  shareLog.menu.menus.indexOf('shareTimeline') !== -1,
+  'menu=' + JSON.stringify(shareLog.menu));
+var menuHome = handlers.shareApp();
+check('非分享页面菜单转发使用默认文案与首页深链',
+  menuHome.title === copyMod.shareDefaultTitle &&
+  menuHome.query === 'f=share&t=home' &&
+  !menuHome.imageUrl,
+  'menu=' + JSON.stringify(menuHome));
+var menuHomeTimeline = handlers.shareTimeline();
+check('朋友圈参数不带本地临时图片',
+  menuHomeTimeline.title === copyMod.shareDefaultTitle &&
+  menuHomeTimeline.query === 'f=share&t=home' &&
+  !menuHomeTimeline.imageUrl,
+  'menu=' + JSON.stringify(menuHomeTimeline));
+
 var homeFlow = app.layout.home();
 check('首页标题胶囊 / 猫咪舞台 / 名牌 / 主按钮 / 三宫格依次排开',
   homeFlow.deco.stage.cy - homeFlow.deco.stage.r >
@@ -2665,6 +2718,511 @@ app.sm.pop();
 frames(app, 1);
 app.save.data.unlocked = paidFrontier;
 
+/* ---------------- 7e. 分享（卡片 / 面板 / 菜单 / 深链） ---------------- */
+
+console.log('[7e] 分享功能');
+var shareCardMod = require('../js/ui/share-card');
+var catsData = require('../js/data/cats');
+var shareCoins0 = app.progress.coins();
+var shareTickets0 = app.progress.tickets();
+var shareUnlocked0 = app.save.data.unlocked;
+
+// 隐私政策先行：必须说明分享只在主动操作时触发、只含游戏数据、相册只写不读
+var sharePrivacy = null;
+for (var psi = 0; psi < copy.privacySections.length; psi++) {
+  if (String(copy.privacySections[psi].title).indexOf('分享') !== -1) {
+    sharePrivacy = copy.privacySections[psi];
+    break;
+  }
+}
+check('隐私政策新增主动分享条款',
+  /2026-12-08/.test(copy.privacyUpdated) &&
+  !!sharePrivacy &&
+  /本机/.test(sharePrivacy.body) &&
+  /昵称/.test(sharePrivacy.body) &&
+  /主动/.test(sharePrivacy.body),
+  'section=' + (sharePrivacy && sharePrivacy.title));
+check('隐私政策说明相册只写不读',
+  copy.privacySections.some(function (sec) {
+    return /相册/.test(sec.body) && /不会读取相册/.test(sec.body);
+  }));
+
+// 分享上下文：主线关卡 / 章节完成 / 每日 / 图鉴
+var shInfoLevel = {
+  levelIndex: 1, n: 4, timeMs: 61000, moves: 9, paws: 3,
+  firstClear: true, coins: 30
+};
+var ctxLevel = app.share.resultContext(shInfoLevel);
+var shLevelTitle = fmt(copy.shareLevelTitle, 1, fmt.duration(61000));
+check('结算分享上下文：主线关卡标题/数据/地图深链',
+  ctxLevel.kind === 'level' &&
+  ctxLevel.title === shLevelTitle &&
+  ctxLevel.query === 'f=share&t=map&c=1' &&
+  ctxLevel.data.levelIndex === 1 &&
+  ctxLevel.data.n === 4 &&
+  ctxLevel.data.timeMs === 61000 &&
+  ctxLevel.data.moves === 9 &&
+  ctxLevel.data.paws === 3 &&
+  !!ctxLevel.data.cat,
+  'kind=' + ctxLevel.kind + ' title=' + ctxLevel.title + ' query=' + ctxLevel.query);
+
+var ctxChapter = app.share.resultContext({
+  levelIndex: 20, n: 6, timeMs: 92000, moves: 15, paws: 2
+});
+check('第 20 关结算切换为章节完成分享',
+  ctxChapter.kind === 'chapter' &&
+  ctxChapter.title === fmt(copy.shareChapterTitle, 1) &&
+  ctxChapter.query === 'f=share&t=map&c=1' &&
+  ctxChapter.data.chapterStart === 1 &&
+  ctxChapter.data.chapterEnd === 20,
+  'kind=' + ctxChapter.kind + ' title=' + ctxChapter.title);
+
+var shDailyDate = '2026-12-08';
+var ctxDaily = app.share.resultContext({
+  daily: true, dailyDate: shDailyDate, n: 5, timeMs: 45000, moves: 8,
+  paws: 3, streak: 4, bestStreak: 6, dailyTotal: 9
+});
+check('每日挑战结算分享使用日期与连胜文案',
+  ctxDaily.kind === 'daily' &&
+  ctxDaily.query === 'f=share&t=daily' &&
+  ctxDaily.title === fmt(copy.shareDailyTitle,
+    fmt(copy.shareDateTitle, 12, 8), 4) &&
+  ctxDaily.data.date === shDailyDate &&
+  ctxDaily.data.streak === 4 &&
+  ctxDaily.data.bestStreak === 6 &&
+  ctxDaily.data.totalDays === 9,
+  'title=' + ctxDaily.title);
+
+var shUnlockedCat = null;
+var shLockedCat = null;
+for (var sci = 0; sci < catsData.all.length; sci++) {
+  if (!shUnlockedCat && app.collection.isUnlocked(catsData.all[sci].id)) {
+    shUnlockedCat = catsData.all[sci];
+  }
+  if (!shLockedCat && !app.collection.isUnlocked(catsData.all[sci].id)) {
+    shLockedCat = catsData.all[sci];
+  }
+}
+if (!shLockedCat) shLockedCat = { id: '__unknown_cat__', name: '锁定猫', rarity: 'common' };
+var ctxAlbum = app.share.albumContext(shUnlockedCat);
+check('图鉴分享只对已解锁猫生成上下文',
+  !!shUnlockedCat && !!ctxAlbum &&
+  ctxAlbum.kind === 'album' &&
+  ctxAlbum.query === 'f=share&t=album&c=' + encodeURIComponent(shUnlockedCat.id) &&
+  ctxAlbum.title === fmt(copy.shareAlbumTitle, shUnlockedCat.name) &&
+  app.share.albumContext(shLockedCat) === null,
+  'cat=' + (shUnlockedCat && shUnlockedCat.id) + ' locked=' + shLockedCat.id);
+
+// 四类卡片 × 两种比例都能在本机绘制并导出
+function shCaptureCanvas(fn) {
+  var realCreate = wx.createCanvas;
+  var captured = null;
+  wx.createCanvas = function () {
+    captured = realCreate();
+    return captured;
+  };
+  try {
+    fn();
+  } finally {
+    wx.createCanvas = realCreate;
+  }
+  return captured;
+}
+
+var shVariants = [
+  { label: '主线关卡', ctx: ctxLevel,
+    texts: [copy.shareCleared, fmt(copy.shareLevelHead, 1), fmt.duration(61000)] },
+  { label: '章节完成', ctx: ctxChapter,
+    texts: [copy.shareChapterDone, fmt(copy.shareChapterHead, 1),
+      fmt(copy.shareChapterRange, 1, 20)] },
+  { label: '每日挑战', ctx: ctxDaily,
+    texts: [copy.shareToday, fmt(copy.shareStreakPill, 4)] },
+  { label: '猫咪图鉴', ctx: ctxAlbum,
+    texts: [shUnlockedCat.name, shUnlockedCat.title,
+      fmt(copy.shareCollected, app.collection.count(), app.collection.total())] }
+];
+var shVariantBad = [];
+for (var shvi = 0; shvi < shVariants.length; shvi++) {
+  var shTypes = ['friend', 'poster'];
+  for (var shti = 0; shti < shTypes.length; shti++) {
+    var shType = shTypes[shti];
+    var shCardPath = null;
+    var shCardCanvas = shCaptureCanvas(function () {
+      shareCardMod.generate(app, shVariants[shvi].ctx, shType, function (p) {
+        shCardPath = p;
+      });
+    });
+    var shTexts = shCardCanvas ? shCardCanvas._ctx.texts : [];
+    var shMissing = shVariants[shvi].texts.filter(function (t) {
+      return shTexts.indexOf(t) === -1;
+    });
+    if (!shCardPath || shTexts.indexOf(copy.shareBrand) === -1 || shMissing.length) {
+      shVariantBad.push(shVariants[shvi].label + '/' + shType + ':' +
+        (shMissing.join('|') || (shCardPath ? 'brand' : 'noCanvas')));
+    }
+  }
+}
+check('四类卡片与竖版海报均可本地绘制并导出',
+  shVariantBad.length === 0, shVariantBad.slice(0, 3).join(','));
+
+// 好友转发：5:4（800×640）+ 微信转发参数（无成功回调）
+shareLog.direct.length = 0;
+shareLog.tempSizes.length = 0;
+var shFriendCard = null;
+var shFriendCode = 'pending';
+shFriendCard = shCaptureCanvas(function () {
+  app.share.sendFriend(ctxLevel, function (code) { shFriendCode = code; });
+});
+var shFriendPayload = shareLog.direct[0] || {};
+check('好友分享生成 5:4 卡片（800×640）',
+  shFriendCode === null &&
+  shareLog.tempSizes.length === 1 &&
+  shareLog.tempSizes[0][0] === 800 &&
+  shareLog.tempSizes[0][1] === 640,
+  'code=' + shFriendCode + ' sizes=' + JSON.stringify(shareLog.tempSizes));
+check('好友分享调用微信转发并带标题/深链/本地图片',
+  shareLog.direct.length === 1 &&
+  shFriendPayload.title === shLevelTitle &&
+  shFriendPayload.query === 'f=share&t=map&c=1' &&
+  /^\/tmp\/share-\d+\.jpg$/.test(shFriendPayload.imageUrl || ''),
+  'payload=' + JSON.stringify(shFriendPayload));
+check('5:4 卡片绘制品牌、通关与关卡数据',
+  !!shFriendCard &&
+  shFriendCard._ctx.texts.indexOf(copy.shareBrand) !== -1 &&
+  shFriendCard._ctx.texts.indexOf(copy.shareCleared) !== -1 &&
+  shFriendCard._ctx.texts.indexOf(fmt(copy.shareLevelHead, 1)) !== -1 &&
+  shFriendCard._ctx.texts.indexOf(fmt.duration(61000)) !== -1);
+
+// 海报：3:4（750×1000），优先系统图片分享弹窗
+shareLog.tempSizes.length = 0;
+shareLog.imageMenu.length = 0;
+var shPosterCard = null;
+var shPosterEvent = null;
+shPosterCard = shCaptureCanvas(function () {
+  app.share.sendPoster(ctxLevel, function (code, mode) {
+    shPosterEvent = { code: code, mode: mode };
+  });
+});
+check('海报生成 3:4 竖版（750×1000）并打开图片分享弹窗',
+  !!shPosterEvent &&
+  shPosterEvent.code === null &&
+  shPosterEvent.mode === 'menu' &&
+  shareLog.tempSizes.length === 1 &&
+  shareLog.tempSizes[0][0] === 750 &&
+  shareLog.tempSizes[0][1] === 1000 &&
+  shareLog.imageMenu.length === 1,
+  'event=' + JSON.stringify(shPosterEvent) +
+  ' sizes=' + JSON.stringify(shareLog.tempSizes));
+check('竖版海报带底部搜索引导与隐私提示',
+  !!shPosterCard &&
+  shPosterCard._ctx.texts.indexOf(copy.shareFoot) !== -1 &&
+  shPosterCard._ctx.texts.indexOf(copy.shareFootSub) !== -1);
+
+// 无图片分享弹窗时，海报降级为保存相册
+var realShareImageMenu = wx.showShareImageMenu;
+var realAlbumSave = wx.saveImageToPhotosAlbum;
+delete wx.showShareImageMenu;
+check('无图片分享弹窗时海报降级为保存相册',
+  app.share.posterMode() === 'save');
+shareLog.albumSaves.length = 0;
+var shSaveEvent = null;
+app.share.sendPoster(ctxLevel, function (code, mode) {
+  shSaveEvent = { code: code, mode: mode };
+});
+check('保存海报写入相册并回调 saved',
+  !!shSaveEvent &&
+  shSaveEvent.code === null &&
+  shSaveEvent.mode === 'saved' &&
+  shareLog.albumSaves.length === 1 &&
+  /^\/tmp\/share-\d+\.jpg$/.test(shareLog.albumSaves[0]),
+  'event=' + JSON.stringify(shSaveEvent) +
+  ' saves=' + JSON.stringify(shareLog.albumSaves));
+wx.showShareImageMenu = realShareImageMenu;
+
+// 断网预检：不生成图片、不拉起转发表单
+networkType = 'none';
+var shOfflineDirect = shareLog.direct.length;
+var shOfflineSizes = shareLog.tempSizes.length;
+var shOfflineCode = null;
+app.share.sendFriend(ctxChapter, function (code) { shOfflineCode = code; });
+networkType = 'wifi';
+check('断网时好友分享提前拦截且不生成图片',
+  shOfflineCode === 'offline' &&
+  shareLog.direct.length === shOfflineDirect &&
+  shareLog.tempSizes.length === shOfflineSizes,
+  'code=' + shOfflineCode);
+
+// 结算页真实入口：圆钮 → 面板 → 好友/海报
+app.sm.push('result', shInfoLevel);
+frames(app, 1);
+var shResultScene = app.sm.top();
+shResultScene.t = 1;
+frames(app, 1);
+var shR = app.layout.result();
+check('结算页分享圆钮在胶囊下方且在猫咪右侧留白',
+  shR.share.cy - shR.share.r >= capBottom &&
+  shR.share.cx + shR.share.r <= app.env.width + 0.5 &&
+  shR.share.cx - shR.share.r > shR.cat.cx + shR.cat.r,
+  'shareLeft=' + (shR.share.cx - shR.share.r).toFixed(1) +
+  ' catRight=' + (shR.cat.cx + shR.cat.r).toFixed(1));
+var shDirectBefore = shareLog.direct.length;
+tap(shR.share.cx, shR.share.cy);
+frames(app, 1);
+check('结算页分享圆钮打开分享面板',
+  sceneName(app) === 'share' && app.sm.top().context.kind === 'level');
+var shSheetL = app.layout.shareSheet(2);
+var shSheetScene = app.sm.top();
+check('分享面板好友/海报两行与取消按钮在屏内',
+  shSheetL.sheet.x >= 0 &&
+  shSheetL.sheet.x + shSheetL.sheet.w <= app.env.width + 0.5 &&
+  shSheetL.sheet.y >= app.layout.topInset() + 8 * app.layout.s - 0.5 &&
+  shSheetL.sheet.y + shSheetL.sheet.h <= app.env.height - app.env.safeBottom + 0.5 &&
+  shSheetL.rows.length === 2 &&
+  shSheetL.rows[0].y + shSheetL.rows[0].h <= shSheetL.rows[1].y &&
+  shSheetL.rows[1].y + shSheetL.rows[1].h < shSheetL.cancel.y &&
+  shSheetL.cancel.y + shSheetL.cancel.h <=
+    shSheetL.sheet.y + shSheetL.sheet.h + 0.5,
+  'sheet=' + JSON.stringify(shSheetL.sheet));
+check('分享面板说明只含游戏数据',
+  shSheetScene.rows.join(',') === 'friend,poster' &&
+  app.renderer.ctx.texts.indexOf(copy.shareSheetTitle) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.shareSheetSub) !== -1);
+tap(shSheetL.rows[0].x + 30, shSheetL.rows[0].y + shSheetL.rows[0].h / 2);
+frames(app, 1);
+check('好友行复用 5:4 卡片并直接拉起微信转发',
+  sceneName(app) === 'result' &&
+  shareLog.direct.length === shDirectBefore + 1 &&
+  shareLog.direct[shareLog.direct.length - 1].query === 'f=share&t=map&c=1',
+  'direct=' + shareLog.direct.length);
+
+tap(shR.share.cx, shR.share.cy);
+frames(app, 1);
+var shSheetL2 = app.layout.shareSheet(2);
+var shMenuBefore = shareLog.imageMenu.length;
+tap(shSheetL2.rows[1].x + 30, shSheetL2.rows[1].y + shSheetL2.rows[1].h / 2);
+frames(app, 1);
+check('海报行打开图片分享弹窗并关闭面板',
+  sceneName(app) === 'result' &&
+  shareLog.imageMenu.length === shMenuBefore + 1);
+
+// 菜单转发复用当前页上下文与缓存卡片；朋友圈不带本地图片
+var shMenuResult = handlers.shareApp();
+var shMenuResultTimeline = handlers.shareTimeline();
+check('结算页菜单转发复用已生成的 5:4 卡片',
+  shMenuResult.title === shLevelTitle &&
+  shMenuResult.query === 'f=share&t=map&c=1' &&
+  !!shMenuResult.imageUrl &&
+  !shMenuResultTimeline.imageUrl,
+  'menu=' + JSON.stringify(shMenuResult));
+app.sm.pop();
+frames(app, 1);
+check('退出结算页分享后回到首页', sceneName(app) === 'home');
+
+// 每日页入口
+app.sm.push('daily');
+frames(app, 1);
+var shDailyScene = app.sm.top();
+var shDL = app.layout.daily();
+var shDailyCtx = shDailyScene.shareContext();
+check('每日页分享入口位于页头右侧且不压返回键',
+  shDL.share.cx - shDL.share.r >= shDL.back.cx + shDL.back.r &&
+  shDL.share.cx + shDL.share.r <= app.env.width + 0.5,
+  'share=' + JSON.stringify(shDL.share));
+check('每日页分享上下文与今日状态一致',
+  shDailyCtx.kind === 'daily' &&
+  shDailyCtx.query === 'f=share&t=daily' &&
+  (shDailyCtx.title === copy.shareDailyOpenTitle ||
+    shDailyCtx.title.indexOf(copy.shareLabelDaily) !== -1),
+  'title=' + shDailyCtx.title);
+tap(shDL.share.cx, shDL.share.cy);
+frames(app, 1);
+check('每日页分享入口打开分享面板',
+  sceneName(app) === 'share' && app.sm.top().context.kind === 'daily');
+var shMenuDaily = handlers.shareApp();
+check('每日页菜单转发使用每日文案',
+  shMenuDaily.title === shDailyCtx.title &&
+  shMenuDaily.query === 'f=share&t=daily');
+tap(app.layout.shareSheet(2).cancel.x + 10,
+  app.layout.shareSheet(2).cancel.y + 10);
+frames(app, 1);
+check('分享面板取消返回每日页', sceneName(app) === 'daily');
+app.sm.pop();
+frames(app, 1);
+
+// 图鉴详情：已解锁猫可分享，未解锁猫连入口都不画
+app.sm.push('album', { catId: shUnlockedCat.id });
+frames(app, 1);
+var shAlbumScene = app.sm.top();
+shAlbumScene.detailT = 1;
+frames(app, 1);
+var shAL = app.layout.album();
+check('图鉴已解锁猫详情显示分享圆钮',
+  shAlbumScene.selected === shUnlockedCat.id &&
+  shAL.detail.share.cy === shAL.detail.close.cy &&
+  shAL.detail.share.cx - shAL.detail.share.r >= shAL.detail.x &&
+  shAL.detail.share.cx + shAL.detail.share.r <= shAL.detail.x + shAL.detail.w);
+tap(shAL.detail.share.cx, shAL.detail.share.cy);
+frames(app, 1);
+check('图鉴详情分享打开面板且上下文为猫咪图鉴',
+  sceneName(app) === 'share' && app.sm.top().context.kind === 'album' &&
+  app.sm.top().context.data.cat.id === shUnlockedCat.id);
+app.sm.pop();
+frames(app, 1);
+app.sm.pop();
+frames(app, 1);
+check('退出图鉴分享后回到首页', sceneName(app) === 'home');
+
+app.sm.push('album', { catId: shLockedCat.id });
+frames(app, 1);
+check('图鉴不能通过参数直接打开未解锁猫详情',
+  app.sm.top().selected === null);
+app.sm.pop();
+frames(app, 1);
+
+// 安全深链：只开可达页面，不直接开局、不越章、不越图鉴
+var shMapUnlocked = app.share._route('f=share&t=map&c=1&src=smoke-map', false);
+frames(app, 1);
+check('分享深链可打开已解锁章节地图',
+  shMapUnlocked && sceneName(app) === 'levelmap' &&
+  app.sm.top().chapter === 1);
+app.sm.pop();
+frames(app, 1);
+
+var shLockedChapter = 0;
+for (var shci = levelsSvc.chapterCount(); shci >= 1; shci--) {
+  if (!app.progress.isUnlocked(levelsSvc.chapterRange(shci).start)) {
+    shLockedChapter = shci;
+    break;
+  }
+}
+var shLockedRoute = app.share._route(
+  'f=share&t=map&c=' + shLockedChapter + '&src=smoke-locked', false);
+frames(app, 1);
+check('分享深链不会越权打开锁定章节',
+  shLockedChapter > 0 &&
+  shLockedRoute &&
+  sceneName(app) === 'levelmap' &&
+  app.sm.top().chapter < shLockedChapter &&
+  app.toast.text === copy.shareLockedChapter,
+  'lockedChapter=' + shLockedChapter +
+  ' got=' + (app.sm.top() && app.sm.top().chapter) +
+  ' toast=' + app.toast.text);
+app.sm.pop();
+frames(app, 1);
+
+var shStackLen = app.sm.stack.length;
+check('非法章节/非分享参数不改变场景',
+  app.share._route('f=share&t=map&c=99&src=smoke-bad', false) === false &&
+  app.share._route('foo=1&t=daily', false) === false &&
+  app.sm.stack.length === shStackLen);
+
+handlers.show({ query: 'f=share&t=daily&src=smoke-hot' });
+frames(app, 1);
+check('从分享卡热启动可到达每日页', sceneName(app) === 'daily');
+app.sm.pop();
+frames(app, 1);
+
+var shDupFirst = app.share._route('f=share&t=daily&src=smoke-dup', true);
+var shDupSecond = app.share._route('f=share&t=daily&src=smoke-dup', true);
+check('同一条分享入口只路由一次',
+  shDupFirst === true && shDupSecond === false);
+app.sm.pop();
+frames(app, 1);
+
+var shGuideBackup = app.save.data.guideSeen;
+app.save.data.guideSeen = false;
+var shColdBlocked = app.share._route('f=share&t=daily&src=smoke-cold', true);
+app.save.data.guideSeen = shGuideBackup;
+check('首次启动未读玩法说明时不跳转分享深链',
+  shColdBlocked === false && sceneName(app) === 'home');
+
+var shAlbumRoute = app.share._route(
+  'f=share&t=album&c=' + encodeURIComponent(shUnlockedCat.id) + '&src=smoke-album',
+  false);
+frames(app, 1);
+check('分享深链可打开已解锁猫咪详情',
+  shAlbumRoute && sceneName(app) === 'album' &&
+  app.sm.top().selected === shUnlockedCat.id);
+app.sm.pop();
+frames(app, 1);
+
+var shAlbumLockedRoute = app.share._route(
+  'f=share&t=album&c=' + encodeURIComponent(shLockedCat.id) + '&src=smoke-album-locked',
+  false);
+frames(app, 1);
+check('分享深链不能打开未解锁/不存在的猫',
+  shAlbumLockedRoute && sceneName(app) === 'album' &&
+  app.sm.top().selected === null);
+app.sm.pop();
+frames(app, 1);
+check('分享深链全程没有直接进入对局',
+  sceneName(app) === 'home');
+
+// 能力降级：没有海报能力时不画空行，没有任何分享能力时给提示
+delete wx.showShareImageMenu;
+delete wx.saveImageToPhotosAlbum;
+var shOpenNoPoster = app.share.open(ctxAlbum);
+frames(app, 1);
+check('海报能力缺失时分享面板只保留好友行',
+  shOpenNoPoster && sceneName(app) === 'share' &&
+  app.sm.top().rows.join(',') === 'friend' &&
+  app.layout.shareSheet(1).rows.length === 1);
+app.sm.pop();
+frames(app, 1);
+wx.showShareImageMenu = realShareImageMenu;
+wx.saveImageToPhotosAlbum = realAlbumSave;
+
+var realShareAppMessage = wx.shareAppMessage;
+delete wx.shareAppMessage;
+delete wx.showShareImageMenu;
+delete wx.saveImageToPhotosAlbum;
+var shOpenNone = app.share.open(ctxLevel);
+check('没有任何分享能力时入口只给提示、不压空面板',
+  shOpenNone === false && sceneName(app) === 'home' &&
+  app.toast.text === copy.shareUnsupported,
+  'scene=' + sceneName(app) + ' toast=' + app.toast.text);
+wx.shareAppMessage = realShareAppMessage;
+wx.showShareImageMenu = realShareImageMenu;
+wx.saveImageToPhotosAlbum = realAlbumSave;
+
+// 低版本无朋友圈 API 时只注册好友转发
+var realTimeline = wx.onShareTimeline;
+delete wx.onShareTimeline;
+app.share.bindMenu();
+check('无朋友圈 API 时菜单只注册好友转发',
+  !!shareLog.menu &&
+  shareLog.menu.menus.join(',') === 'shareAppMessage',
+  'menus=' + JSON.stringify(shareLog.menu && shareLog.menu.menus));
+wx.onShareTimeline = realTimeline;
+app.share.bindMenu();
+check('恢复朋友圈 API 后菜单重新注册两项',
+  !!shareLog.menu &&
+  shareLog.menu.menus.join(',') === 'shareAppMessage,shareTimeline');
+
+// 面板内断网失败：留在面板并提示，不锁死按钮
+networkType = 'none';
+app.share.open(ctxLevel);
+frames(app, 1);
+var shSheetOffline = app.sm.top();
+var shSheetOfflineL = app.layout.shareSheet(2);
+tap(shSheetOfflineL.rows[0].x + 30,
+  shSheetOfflineL.rows[0].y + shSheetOfflineL.rows[0].h / 2);
+frames(app, 1);
+check('面板内断网分享失败时保留面板并提示',
+  sceneName(app) === 'share' &&
+  app.toast.text === copy.shareOffline &&
+  shSheetOffline.busy === false,
+  'scene=' + sceneName(app) + ' toast=' + app.toast.text +
+  ' busy=' + shSheetOffline.busy);
+networkType = 'wifi';
+app.sm.pop();
+frames(app, 1);
+
+check('分享全程不改变金币、提示券与解锁进度',
+  app.progress.coins() === shareCoins0 &&
+  app.progress.tickets() === shareTickets0 &&
+  app.save.data.unlocked === shareUnlocked0);
+
 /* ---------------- 8. 小屏布局 ---------------- */
 
 console.log('[8] 320×568 小屏布局');
@@ -2816,6 +3374,9 @@ check('小屏每日日期印章与猫咪都在题面卡内',
   SDAILY.hero.cat.cx + SDAILY.hero.cat.size / 2 <= SDAILY.hero.x + SDAILY.hero.w,
   'dateRight=' + (SDAILY.hero.date.cx + SDAILY.hero.date.r).toFixed(1) +
   ' catRight=' + (SDAILY.hero.cat.cx + SDAILY.hero.cat.size / 2).toFixed(1));
+check('小屏每日分享圆钮在页头右侧且不与返回键重叠',
+  SDAILY.share.cx + SDAILY.share.r <= 320 + 0.5 &&
+  SDAILY.share.cx - SDAILY.share.r >= SDAILY.back.cx + SDAILY.back.r);
 
 var SCHK = small.checkin();
 check('小屏签到按钮在屏内', SCHK.claim.y + SCHK.claim.h <= 568 + 0.5);
@@ -2836,6 +3397,10 @@ check('小屏图鉴格子宽度可用', SALB.grid.cellW >= 60, 'w=' + SALB.grid.
 check('小屏图鉴详情卡在屏内',
   SALB.detail.y + SALB.detail.h <= 568 + 0.5 &&
   SALB.detail.action.y + SALB.detail.action.h <= SALB.detail.y + SALB.detail.h + 0.5);
+check('小屏图鉴详情分享与关闭对称且在卡内',
+  SALB.detail.share.cy === SALB.detail.close.cy &&
+  SALB.detail.share.cx - SALB.detail.share.r >= SALB.detail.x &&
+  SALB.detail.close.cx + SALB.detail.close.r <= SALB.detail.x + SALB.detail.w);
 
 var SACH = small.achievements();
 check('小屏成就列表 9 条在屏内',
@@ -2925,6 +3490,31 @@ check('小屏确认弹窗在屏内且按钮不重叠',
   SCONF.cancel.x + SCONF.cancel.w <= SCONF.ok.x + 0.5 &&
   SCONF.ok.x + SCONF.ok.w <= SCONF.card.x + SCONF.card.w + 0.5,
   'card=' + JSON.stringify(SCONF.card));
+
+var SRES = small.result();
+check('小屏结算分享圆钮在胶囊下方且在猫咪右侧留白',
+  SRES.share.cy - SRES.share.r >= small.topInset() - 0.5 &&
+  SRES.share.cx + SRES.share.r <= 320 + 0.5 &&
+  SRES.share.cx - SRES.share.r > SRES.cat.cx + SRES.cat.r,
+  'share=' + JSON.stringify(SRES.share));
+
+var sShare2 = small.shareSheet(2);
+check('小屏分享面板两行与取消按钮都在屏内',
+  sShare2.sheet.x >= 0 &&
+  sShare2.sheet.x + sShare2.sheet.w <= 320 + 0.5 &&
+  sShare2.sheet.y >= small.topInset() - 0.5 &&
+  sShare2.sheet.y + sShare2.sheet.h <= 568 + 0.5 &&
+  sShare2.rows.length === 2 &&
+  sShare2.rows[0].y + sShare2.rows[0].h <= sShare2.rows[1].y &&
+  sShare2.rows[1].y + sShare2.rows[1].h < sShare2.cancel.y &&
+  sShare2.cancel.y + sShare2.cancel.h <=
+    sShare2.sheet.y + sShare2.sheet.h + 0.5,
+  'sheet=' + JSON.stringify(sShare2.sheet));
+var sShare1 = small.shareSheet(1);
+check('小屏单行分享面板不留空行',
+  sShare1.rows.length === 1 &&
+  sShare1.rows[0].y + sShare1.rows[0].h < sShare1.cancel.y &&
+  sShare1.sheet.h < sShare2.sheet.h);
 
 /* ---------------- 9. 连续帧 ---------------- */
 
