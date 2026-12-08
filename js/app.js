@@ -22,6 +22,7 @@ var Collection = require('./services/collection');
 var Achievements = require('./services/achievements');
 var Shop = require('./services/shop');
 var Leaderboard = require('./services/leaderboard');
+var GameClub = require('./services/game-club');
 var settings = require('./services/settings');
 
 var Toast = require('./ui/widgets/toast');
@@ -65,6 +66,7 @@ function App() {
   this.achievements = new Achievements(this.progress, this.collection);
   this.shop = new Shop(this.progress);
   this.leaderboard = new Leaderboard(this.progress, this.daily);
+  this.gameClub = new GameClub();
   this.applySkin();
   this.applySettings();
 

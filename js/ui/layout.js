@@ -185,17 +185,22 @@ Layout.prototype.home = function () {
   var gap = 10 * s;
   var cardW = (w - 2 * margin - 2 * gap) / 3;
 
+  // 右侧从上到下：设置 → 签到 → 游戏圈，共用一个竖列锚点。
+  // 游戏圈放在最后一枚，能力缺失时只少这一枚，上面的按钮不移动。
+  var colX = w - margin - 18 * s;
+  var colTop = topY + 16 * s;
+  var colGap = 54 * s;
+
   return {
     s: s,
     margin: margin,
     topBar: { y: topY, h: topH },
     coin: { x: margin, y: topY, w: 92 * s, h: 32 * s },
-    // 好友排行入口靠金币胶囊右侧，不改动「签到 → 帮助 → 设置」的右侧顺序。
+    // 好友排行入口靠金币胶囊右侧，与右侧竖列分开。
     rank: { cx: margin + 92 * s + 26 * s, cy: topY + 16 * s, r: 18 * s },
-    // 从左到右：签到 → 帮助 → 设置；设置固定在最右侧。
-    checkin: { cx: w - margin - 106 * s, cy: topY + 16 * s, r: 18 * s },
-    help: { cx: w - margin - 62 * s, cy: topY + 16 * s, r: 18 * s },
-    gear: { cx: w - margin - 18 * s, cy: topY + 16 * s, r: 18 * s },
+    gear: { cx: colX, cy: colTop, r: 18 * s },
+    checkin: { cx: colX, cy: colTop + colGap, r: 18 * s },
+    gameClub: { cx: colX, cy: colTop + colGap * 2, r: 18 * s },
     titleY: titleY,
     kicker: { x: w / 2 - 60 * s, y: pillY, w: 120 * s, h: pillH },
     cat: { cx: w / 2, cy: catCY, size: catSize },

@@ -48,6 +48,12 @@ var rankLog = {
   friendCalls: 0,
   autoDeliver: true
 };
+var gameClubLog = {
+  managers: 0,
+  loads: [],
+  shows: 0,
+  failNext: false
+};
 
 function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
@@ -182,6 +188,27 @@ global.wx = {
   },
   getUserInfo: function (opts) {
     if (opts.success) opts.success({ data: rankLog.selfInfo ? [rankLog.selfInfo] : [] });
+  },
+  createPageManager: function () {
+    gameClubLog.managers++;
+    return {
+      load: function (opts) {
+        gameClubLog.loads.push(opts);
+        var failed = gameClubLog.failNext;
+        // 同步 thenable，让同步冒烟测试能立即断言 load/show 的反馈
+        return {
+          then: function (ok, fail) {
+            if (failed) {
+              if (fail) fail({ errCode: -2, errMsg: 'mock game club fail' });
+            } else if (ok) {
+              ok({ mock: true });
+            }
+            return this;
+          }
+        };
+      },
+      show: function () { gameClubLog.shows++; }
+    };
   },
   createImage: function () {
     return { src: '', onload: null, onerror: null };
@@ -633,17 +660,29 @@ check('首页顶栏整体位于胶囊下方', capHome.topBar.y >= capBottom,
 check('首页顶部按钮不与胶囊重叠',
   capHome.coin.y >= capBottom &&
   circleTop(capHome.gear) >= capBottom &&
-  circleTop(capHome.help) >= capBottom &&
-  circleTop(capHome.checkin) >= capBottom);
-check('首页设置入口排在三枚圆钮最右侧', !!capHome.gear &&
-  capHome.gear.cx + capHome.gear.r <= app.env.width - capHome.margin + 0.5);
-check('首页签到/帮助/设置三枚圆钮自左向右排列',
-  capHome.checkin.cx < capHome.help.cx &&
-  capHome.help.cx < capHome.gear.cx &&
-  capHome.checkin.cx - capHome.checkin.r >= capHome.margin - 0.5,
-  'checkin=' + capHome.checkin.cx.toFixed(1) +
-  ' help=' + capHome.help.cx.toFixed(1) +
-  ' gear=' + (capHome.gear && capHome.gear.cx.toFixed(1)));
+  circleTop(capHome.checkin) >= capBottom &&
+  circleTop(capHome.gameClub) >= capBottom);
+check('首页不再放帮助圆钮，玩法说明移入设置页',
+  !capHome.help && !!app.layout.settings().help);
+check('首页右侧竖列为设置→签到→游戏圈',
+  capHome.gear.cx === capHome.checkin.cx &&
+  capHome.checkin.cx === capHome.gameClub.cx &&
+  capHome.gear.cy < capHome.checkin.cy &&
+  capHome.checkin.cy < capHome.gameClub.cy &&
+  capHome.gameClub.cx + capHome.gameClub.r <= app.env.width - capHome.margin + 0.5,
+  'gear=' + capHome.gear.cy.toFixed(1) +
+  ' checkin=' + capHome.checkin.cy.toFixed(1) +
+  ' gameClub=' + capHome.gameClub.cy.toFixed(1));
+check('首页右侧竖列间距松开且游戏圈在最下',
+  Math.abs((capHome.checkin.cy - capHome.gear.cy) -
+    (capHome.gameClub.cy - capHome.checkin.cy)) < 0.001 &&
+  capHome.checkin.cy - capHome.gear.cy >= 50 * capHome.s,
+  'gap=' + (capHome.checkin.cy - capHome.gear.cy).toFixed(1));
+check('首页游戏圈不与猫咪舞台横向重叠',
+  capHome.gameClub.cx - capHome.gameClub.r >
+    capHome.deco.stage.cx + capHome.deco.stage.r,
+  'clubLeft=' + (capHome.gameClub.cx - capHome.gameClub.r).toFixed(1) +
+  ' stageRight=' + (capHome.deco.stage.cx + capHome.deco.stage.r).toFixed(1));
 var capPage = app.layout.page();
 check('子页面页头位于胶囊下方',
   capPage.topBar.y >= capBottom &&
@@ -667,8 +706,9 @@ var drawMod = require('../js/ui/draw');
 var themeBase = require('../js/data/theme').base;
 var homeFx = app.layout.home();
 check('共享圆形图标按钮已导出', typeof drawMod.iconCircle === 'function');
-check('签到入口与隐私盾牌图标已导出',
+check('签到入口、游戏圈与隐私盾牌图标已导出',
   typeof drawMod.iconCheckin === 'function' &&
+  typeof drawMod.iconGameClub === 'function' &&
   typeof drawMod.iconShield === 'function');
 var iconCtx = new FakeCtx();
 var iconR = {
@@ -677,8 +717,9 @@ var iconR = {
   circle: function () { iconCtx.ops++; }
 };
 drawMod.iconCheckin(iconR, 20, 20, 20, '#6E4A42');
+drawMod.iconGameClub(iconR, 20, 20, 20, '#6E4A42');
 drawMod.iconShield(iconR, 20, 20, 16, '#5FAF7C');
-check('签到与隐私图标可独立绘制', iconCtx.ops > 10,
+check('签到、游戏圈与隐私图标可独立绘制', iconCtx.ops > 20,
   'ops=' + iconCtx.ops);
 var xCtx = new FakeCtx();
 drawMod.xMarkTile({ ctx: xCtx }, 30, 30, 40);
@@ -727,11 +768,11 @@ check('转场不修改画布透明度', app.renderer.ctx.globalAlpha === 1);
 
 app.transition.start();
 frames(app, 1);
-tap(homeFx.help.cx, homeFx.help.cy);
+tap(homeFx.gear.cx, homeFx.gear.cy);
 frames(app, 1);
-check('转场期间点击仍然生效', sceneName(app) === 'guide');
-var guideFx = app.layout.guide();
-tap(guideFx.close.cx, guideFx.close.cy);
+check('转场期间点击仍然生效', sceneName(app) === 'settings');
+var settingsFx = app.layout.settings();
+tap(settingsFx.back.cx, settingsFx.back.cy);
 frames(app, 1);
 check('关闭后回到首页', sceneName(app) === 'home');
 
@@ -863,14 +904,8 @@ check('旧数据缺少外观参数时向后兼容',
 
 console.log('[3] 导航');
 var homeL = app.layout.home();
-check('首页保留玩法说明入口', !!homeL.help);
-tap(homeL.help.cx, homeL.help.cy);
-frames(app, 1);
-check('首页可再次打开玩法说明', sceneName(app) === 'guide');
-var guideL2 = app.layout.guide();
-tap(guideL2.close.cx, guideL2.close.cy);
-frames(app, 1);
-check('玩法说明关闭按钮返回首页', sceneName(app) === 'home');
+check('首页不再放帮助圆钮，玩法说明仍可从设置页打开',
+  !homeL.help && !!app.layout.settings().help);
 tap((menuCap.left + menuCap.right) / 2, (menuCap.top + menuCap.bottom) / 2);
 frames(app, 1);
 check('点击胶囊区域不会误触游戏顶部按钮',
@@ -2660,6 +2695,70 @@ tap(SET7.back.cx, SET7.back.cy);
 frames(app, 2);
 check('辅助选项恢复默认后回到首页', sceneName(app) === 'home');
 
+/* ---------------- 7c.1 游戏圈入口（PageManager，不切场景） ---------------- */
+
+console.log('[7c.1] 游戏圈入口');
+var GC = app.layout.home();
+var gcCoins0 = app.progress.coins();
+var gcTickets0 = app.progress.tickets();
+check('游戏圈入口在右侧竖列最下且配置 openlink 非空',
+  GC.gameClub.cy > GC.checkin.cy && GC.checkin.cy > GC.gear.cy &&
+  configUI.GAME_CLUB_ENABLED === true &&
+  configUI.GAME_CLUB_OPENLINK.length > 20 &&
+  configUI.GAME_CLUB_OPENLINK.indexOf('-SSE') === 0);
+check('游戏圈可用时在首页显示，页面管理器尚未预创建',
+  app.gameClub.available() === true &&
+  gameClubLog.managers === 0 && gameClubLog.loads.length === 0);
+app.toast.clear();
+tap(GC.gameClub.cx, GC.gameClub.cy);
+frames(app, 1);
+check('首次点游戏圈只加载并显示页面，不切换场景',
+  sceneName(app) === 'home' &&
+  gameClubLog.managers === 1 &&
+  gameClubLog.loads.length === 1 &&
+  gameClubLog.shows === 1 &&
+  app.toast.text === '');
+check('游戏圈加载使用配置中的帖子 openlink',
+  gameClubLog.loads[0].openlink === configUI.GAME_CLUB_OPENLINK);
+tap(GC.gameClub.cx, GC.gameClub.cy);
+frames(app, 1);
+check('再次点游戏圈复用页面管理器，不重复 load',
+  gameClubLog.managers === 1 &&
+  gameClubLog.loads.length === 1 &&
+  gameClubLog.shows === 2 &&
+  sceneName(app) === 'home');
+
+// 失败：只 toast，实例丢弃，下一次可重试
+app.gameClub._manager = null;
+app.gameClub._loaded = false;
+gameClubLog.failNext = true;
+app.toast.clear();
+tap(GC.gameClub.cx, GC.gameClub.cy);
+frames(app, 1);
+check('游戏圈加载失败只提示并留在首页',
+  sceneName(app) === 'home' &&
+  app.toast.text === copy.toastGameClubFail &&
+  app.gameClub._manager === null &&
+  app.gameClub.busy() === false,
+  'managers=' + gameClubLog.managers + ' loads=' + gameClubLog.loads.length);
+gameClubLog.failNext = false;
+app.toast.clear();
+tap(GC.gameClub.cx, GC.gameClub.cy);
+frames(app, 1);
+check('游戏圈失败后可重新加载', gameClubLog.loads.length === 3 &&
+  gameClubLog.shows === 3 && app.toast.text === '');
+check('游戏圈不改变金币、提示券或场景',
+  app.progress.coins() === gcCoins0 &&
+  app.progress.tickets() === gcTickets0 &&
+  sceneName(app) === 'home');
+
+// 基础库没有 PageManager 时入口必须直接隐藏，而不是留死按钮
+var pageManagerApi = wx.createPageManager;
+delete wx.createPageManager;
+check('缺少 PageManager 时游戏圈入口不可用', app.gameClub.available() === false);
+wx.createPageManager = pageManagerApi;
+check('恢复 PageManager 后游戏圈入口可用', app.gameClub.available() === true);
+
 /* ---------------- 7d. 第二提示的付费/资源守卫 ---------------- */
 
 console.log('[7d] 自动排除付费与资源守卫');
@@ -3337,8 +3436,15 @@ for (var rpi = 0; rpi < copy.privacySections.length; rpi++) {
     break;
   }
 }
-check('隐私政策扩为 9 节并说明可选好友排行',
-  copy.privacySections.length === 9 &&
+var gameClubPrivacySec = null;
+for (var gci = 0; gci < copy.privacySections.length; gci++) {
+  if (String(copy.privacySections[gci].title).indexOf('游戏圈') !== -1) {
+    gameClubPrivacySec = copy.privacySections[gci];
+    break;
+  }
+}
+check('隐私政策扩为 10 节并说明可选好友排行',
+  copy.privacySections.length === 10 &&
   !!rankPrivacySec &&
   /默认关闭/.test(rankPrivacySec.title + rankPrivacySec.body) &&
   /不设任何奖励/.test(rankPrivacySec.body) &&
@@ -3346,6 +3452,13 @@ check('隐私政策扩为 9 节并说明可选好友排行',
   /昵称/.test(rankPrivacySec.body) &&
   /开放数据域/.test(rankPrivacySec.body),
   'sections=' + copy.privacySections.length);
+check('隐私政策说明游戏圈只在主动点击时打开',
+  !!gameClubPrivacySec &&
+  /主动点击/.test(gameClubPrivacySec.body) &&
+  /微信/.test(gameClubPrivacySec.body) &&
+  /不读取/.test(gameClubPrivacySec.body) &&
+  /打开失败/.test(gameClubPrivacySec.body),
+  gameClubPrivacySec ? gameClubPrivacySec.title : 'missing');
 check('隐私政策说明排行与分享需要联网且默认关闭',
   copy.privacySections.some(function (sec) {
     return /好友排行与主动分享需要联网/.test(sec.body) &&
@@ -3985,6 +4098,20 @@ check('小屏胶囊下首页整体让开胶囊且不越界',
   ' pillBottom=' + (SHM.kicker.y + SHM.kicker.h).toFixed(1) +
   ' tagBottom=' + (SHM.catTag.y + SHM.catTag.h).toFixed(1) +
   ' cta=' + SHM.cta.y.toFixed(1));
+check('小屏胶囊下首页右侧竖列仍在胶囊下方且不越界',
+  SHM.gear.cx === SHM.checkin.cx &&
+  SHM.checkin.cx === SHM.gameClub.cx &&
+  SHM.gear.cy - SHM.gear.r >= 56 &&
+  SHM.gameClub.cy + SHM.gameClub.r <= 568 + 0.5 &&
+  SHM.gameClub.cx + SHM.gameClub.r <= 320 + 0.5,
+  'top=' + (SHM.gear.cy - SHM.gear.r).toFixed(1) +
+  ' bottom=' + (SHM.gameClub.cy + SHM.gameClub.r).toFixed(1));
+check('小屏首页游戏圈下探但不压猫舞台',
+  SHM.gameClub.cx - SHM.gameClub.r >
+    SHM.deco.stage.cx + SHM.deco.stage.r &&
+  SH.gameClub.cx - SH.gameClub.r > SH.deco.stage.cx + SH.deco.stage.r,
+  'clubLeft=' + (SHM.gameClub.cx - SHM.gameClub.r).toFixed(1) +
+  ' stageRight=' + (SHM.deco.stage.cx + SHM.deco.stage.r).toFixed(1));
 
 // S5 五个子页面：320×568 全部不越界、不重叠
 var SDAILY = small.daily();

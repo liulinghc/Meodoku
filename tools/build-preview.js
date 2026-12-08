@@ -212,6 +212,16 @@ var RUNTIME = String.raw`
     getMenuButtonBoundingClientRect: function () {
       return { width: 87, height: 32, top: 48, right: 365, bottom: 80, left: 278 };
     },
+    // 游戏圈桩：预览只验证入口绘制与点击链路，不真的打开微信页面
+    createPageManager: function () {
+      return {
+        load: function (opts) {
+          console.log('[preview] 游戏圈 openlink:', opts && opts.openlink);
+          return Promise.resolve({ mock: true });
+        },
+        show: function () { console.log('[preview] 游戏圈页面打开'); }
+      };
+    },
     getStorageSync: function (k) {
       return Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : '';
     },

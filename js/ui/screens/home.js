@@ -151,20 +151,11 @@ HomeScene.prototype._renderTop = function (r) {
   draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
     draw.iconTrophy, 19 * s, th.color.text);
 
-  // 设置
+  // 右侧竖列从上到下：设置 → 签到 → 游戏圈。
+  // 设置放最上，紧贴胶囊下方；游戏圈放最下，可选能力缺失时只隐藏这一枚。
   draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
     draw.iconGear, 19 * s, th.color.text);
 
-  // 玩法说明
-  r.circle(L.help.cx, L.help.cy, L.help.r, th.color.card);
-  r.text(copy.guideHelpMark, L.help.cx, L.help.cy + 1, {
-    size: th.font.body,
-    weight: '700',
-    color: th.color.text,
-    align: 'center'
-  });
-
-  // 签到：日历 + 橙色对勾印章（入口顺序为签到 → 帮助 → 设置）
   draw.iconCircle(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.card,
     draw.iconCheckin, 20 * s, th.color.text);
   if (!this.app.signin.claimedToday() && !this.app.daily.guarded()) {
@@ -173,6 +164,10 @@ HomeScene.prototype._renderTop = function (r) {
     r.strokeCircle(L.checkin.cx + L.checkin.r * 0.72, L.checkin.cy - L.checkin.r * 0.72, dr, th.color.card, 1.5 * s);
   }
 
+  if (this.app.gameClub && this.app.gameClub.available()) {
+    draw.iconCircle(r, L.gameClub.cx, L.gameClub.cy, L.gameClub.r, th.color.card,
+      draw.iconGameClub, 20 * s, th.color.text);
+  }
 };
 
 HomeScene.prototype._renderTitle = function (r) {
@@ -403,20 +398,23 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
     app.sm.push('levelmap');
     return;
   }
-  if (hit.inCircleLoose(x, y, L.checkin)) {
-    app.sm.push('checkin');
-    return;
-  }
-  if (hit.inCircleLoose(x, y, L.rank)) {
-    app.sm.push('leaderboard');
-    return;
-  }
   if (hit.inCircleLoose(x, y, L.gear)) {
     app.sm.push('settings');
     return;
   }
-  if (hit.inCircleLoose(x, y, L.help)) {
-    app.sm.push('guide');
+  if (hit.inCircleLoose(x, y, L.checkin)) {
+    app.sm.push('checkin');
+    return;
+  }
+  if (app.gameClub && app.gameClub.available() &&
+    hit.inCircleLoose(x, y, L.gameClub)) {
+    app.gameClub.open(function (ok) {
+      if (!ok) app.toast.show(copy.toastGameClubFail);
+    });
+    return;
+  }
+  if (hit.inCircleLoose(x, y, L.rank)) {
+    app.sm.push('leaderboard');
     return;
   }
   if (hit.inRect(x, y, L.coin)) {

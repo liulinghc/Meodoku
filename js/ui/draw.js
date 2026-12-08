@@ -1280,6 +1280,35 @@ function iconCheckin(r, cx, cy, size, color) {
   ctx.restore();
 }
 
+/** 游戏圈入口：带尾巴的对话气泡 + 三个点，区别于签到日历与设置齿轮 */
+function iconGameClub(r, cx, cy, size, color) {
+  var ctx = r.ctx;
+  var w = size * 0.60;
+  var h = size * 0.46;
+  var x = cx - w / 2;
+  var y = cy - h / 2 - size * 0.03;
+  var lw = Math.max(1.4, size * 0.075);
+
+  r.strokeRoundRect(x, y, w, h, size * 0.14, color, lw);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.28, y + h);
+  ctx.lineTo(x + w * 0.24, y + h + size * 0.13);
+  ctx.lineTo(x + w * 0.48, y + h);
+  ctx.stroke();
+  ctx.restore();
+
+  var dotR = size * 0.045;
+  var dotY = y + h * 0.50;
+  for (var i = 0; i < 3; i++) {
+    r.circle(x + w * (0.30 + i * 0.20), dotY, dotR, color);
+  }
+}
+
 /** 分享入口：托盘 + 向上箭头 */
 function iconShare(r, cx, cy, size, color) {
   var ctx = r.ctx;
@@ -1562,6 +1591,7 @@ module.exports = {
   iconLeftHand: iconLeftHand,
   iconCalendar: iconCalendar,
   iconCheckin: iconCheckin,
+  iconGameClub: iconGameClub,
   iconShare: iconShare,
   iconPoster: iconPoster,
   iconClock: iconClock,
