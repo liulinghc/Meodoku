@@ -1134,8 +1134,40 @@ GameScene.prototype._payHint = function () {
     progress.spendCoins(config.HINT_COIN_COST);
     return 'coin';
   }
+  // 券和金币都不够时，只有满足广告门槛才提供“看视频补 1 张券”
+  if (this.app.adReward.canHint()) {
+    this._showHintAdConfirm();
+    return '';
+  }
   this.app.toast.show(copy.toastNoHintRes);
   return '';
+};
+
+GameScene.prototype._showHintAdConfirm = function () {
+  var scene = this;
+  this.app.sm.push('confirm', {
+    title: copy.adHintTitle,
+    body1: copy.adHintBody1,
+    body2: copy.adHintBody2,
+    cancelText: copy.adHintCancel,
+    okText: copy.adHintOk,
+    onOk: function () {
+      scene._startHintAd();
+    }
+  });
+};
+
+/** 广告只补 1 张提示券，不自动使用提示，玩家仍需再次点击提示按钮 */
+GameScene.prototype._startHintAd = function () {
+  var self = this;
+  this.app.adReward.start('hint', null, function (res) {
+    if (res.ok) {
+      self.app.audio.play('reward');
+      self.app.toast.show(copy.adHintToast);
+      return;
+    }
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
+  });
 };
 
 GameScene.prototype._hint = function () {

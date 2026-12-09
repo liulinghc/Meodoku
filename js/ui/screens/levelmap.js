@@ -29,6 +29,8 @@ function LevelmapScene(app) {
   this.nextC = null;
   this.t = 0;
   this.slide = null;
+  this.interstitialPending = false;
+  this.interstitialDelay = 0;
 }
 
 LevelmapScene.prototype.enter = function (params) {
@@ -39,6 +41,20 @@ LevelmapScene.prototype.enter = function (params) {
   this.nodes = [];
   this.t = 0;
   this.slide = null;
+
+  // 只由“结算→地图”arm；进地图后至少过几帧再弹插屏，不压首帧
+  this.interstitialPending = this.app.adReward.takeInterstitial();
+  this.interstitialDelay = 0.18;
+};
+
+/**
+ * 结算页返回时走的是 pop 而不是重新 enter（地图已在栈里）。
+ * 这里再取一次插屏，服务只在被结算页 arm 过时才返回 true。
+ */
+LevelmapScene.prototype.resume = function () {
+  if (!this.app.adReward.takeInterstitial()) return;
+  this.interstitialPending = true;
+  this.interstitialDelay = 0.18;
 };
 
 LevelmapScene.prototype.update = function (dt) {
@@ -46,6 +62,14 @@ LevelmapScene.prototype.update = function (dt) {
   if (this.slide) {
     this.slide.t += dt;
     if (this.slide.t >= SLIDE_TIME) this.slide = null;
+  }
+
+  if (this.interstitialPending) {
+    this.interstitialDelay -= dt;
+    if (this.interstitialDelay <= 0) {
+      this.interstitialPending = false;
+      this.app.adReward.showInterstitial();
+    }
   }
 };
 

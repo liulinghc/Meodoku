@@ -66,6 +66,15 @@ function defaults() {
     guideSeen: false,
     coachSeen: {},
     excludePaidSeen: false,
+    // S6 广告频控：按自然日/自然周计数，旧档缺省为 0，不升 schema
+    ads: {
+      firstDate: '',
+      date: '',
+      counts: { total: 0, result: 0, hint: 0, chest: 0, interstitial: 0 },
+      week: '',
+      makeupCount: 0,
+      lastInterstitialAt: 0
+    },
     settings: {
       sound: true,
       haptic: true,
@@ -392,6 +401,26 @@ function normalizeCoachSeen(raw) {
   return out;
 }
 
+function normalizeAds(raw) {
+  var out = defaults().ads;
+  raw = obj(raw);
+  if (!raw) return out;
+
+  out.firstDate = date.isKey(raw.firstDate) ? raw.firstDate : '';
+  out.date = date.isKey(raw.date) ? raw.date : '';
+  out.week = date.isKey(raw.week) ? raw.week : '';
+  out.makeupCount = int(raw.makeupCount, 0, 0);
+  out.lastInterstitialAt = int(raw.lastInterstitialAt, 0, 0);
+
+  var c = obj(raw.counts);
+  if (c) {
+    for (var k in out.counts) {
+      if (out.counts.hasOwnProperty(k)) out.counts[k] = int(c[k], 0, 0);
+    }
+  }
+  return out;
+}
+
 function normalizeCosmetics(raw) {
   var out = defaults().cosmetics;
   raw = obj(raw);
@@ -466,6 +495,7 @@ function normalize(raw) {
   d.guideSeen = bool(raw.guideSeen, false);
   d.coachSeen = normalizeCoachSeen(raw.coachSeen);
   d.excludePaidSeen = bool(raw.excludePaidSeen, false);
+  d.ads = normalizeAds(raw.ads);
 
   var st = obj(raw.settings);
   if (st) {

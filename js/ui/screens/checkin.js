@@ -16,11 +16,13 @@ function CheckinScene(app) {
   this.makeupMode = 0;
   this.t = 0;
   this.stampAt = 0;
+  this.makeupLoading = false;
 }
 
 CheckinScene.prototype.enter = function () {
   this.t = 0;
   this.stampAt = 0;
+  this.makeupLoading = false;
   this.app.daily.noteSeen();
   this.app.metaRefresh();
 };
@@ -293,17 +295,19 @@ CheckinScene.prototype._renderMakeup = function (r, st) {
     r.text(copy.toastNoMakeupCard, c.x + 14 * s, c.y + c.h / 2, {
       size: th.font.micro,
       color: th.color.textSoft,
-      maxWidth: c.w - 92 * s
+      maxWidth: c.textW
     });
-    var pw = 62 * s;
-    var px = c.x + c.w - pw - 10 * s;
-    var py = c.y + (c.h - 26 * s) / 2;
-    r.roundRect(px, py, pw, 26 * s, 13 * s, th.color.brandSoft);
-    r.text(copy.checkinShop, px + pw / 2, py + 13 * s, {
-      size: th.font.micro,
-      weight: '700',
-      color: th.color.bandDeep,
-      align: 'center'
+    if (this._makeupAdVisible()) {
+      uiKit.button(r, c.ad,
+        this.makeupLoading ? copy.adLoadingShort : copy.adMakeupBtn, th, {
+          style: 'soft',
+          disabled: this.makeupLoading,
+          size: th.font.micro
+        });
+    }
+    uiKit.button(r, c.shop, copy.checkinShop, th, {
+      style: 'soft',
+      size: th.font.micro
     });
     return;
   }
@@ -314,6 +318,27 @@ CheckinScene.prototype._renderMakeup = function (r, st) {
     color: th.color.textSoft,
     align: 'center',
     maxWidth: c.w - 16 * s
+  });
+};
+
+CheckinScene.prototype._makeupAdVisible = function () {
+  return this.makeupLoading || this.app.adReward.canMakeup();
+};
+
+/** 看视频只补 1 张补签卡，不自动补签、不绕过每周补签上限 */
+CheckinScene.prototype._startMakeupAd = function () {
+  if (this.makeupLoading) return;
+  var self = this;
+  this.makeupLoading = true;
+  this.app.audio.play('tap');
+  this.app.adReward.start('makeup', null, function (res) {
+    self.makeupLoading = false;
+    if (res.ok) {
+      self.app.audio.play('reward');
+      self.app.toast.show(copy.adMakeupToast);
+      return;
+    }
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
   });
 };
 
@@ -344,6 +369,10 @@ CheckinScene.prototype.onTouchEnd = function (x, y, isTap) {
 
   if (this.makeupMode && hit.inRect(x, y, L.makeup)) {
     if (this.makeupMode === 2) {
+      if (this._makeupAdVisible() && hit.inRect(x, y, L.makeup.ad)) {
+        this._startMakeupAd();
+        return;
+      }
       app.sm.push('shop');
       return;
     }

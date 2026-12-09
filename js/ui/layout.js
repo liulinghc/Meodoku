@@ -530,6 +530,13 @@ Layout.prototype.result = function () {
       }
     },
     reward: { cy: statsTop + statsH + 30 * s },
+    // 激励视频入口夹在奖励条与主按钮之间，26–28px 紧凑胶囊
+    ad: {
+      x: w / 2 - 92 * s,
+      y: ctaY - 40 * s,
+      w: 184 * s,
+      h: 28 * s
+    },
     // 右上角分享圆钮：与首页圆钮同尺寸，已在微信胶囊下方
     share: { cx: w - margin - 18 * s, cy: topY + 18 * s, r: 18 * s },
     cta: { x: margin, y: ctaY, w: w - 2 * margin, h: ctaH },
@@ -876,7 +883,17 @@ Layout.prototype.daily = function () {
       cellW: histCellW,
       gap: histGap
     },
-    reward: { x: p.margin, y: rewardY, w: w, h: rewardH },
+    reward: {
+      x: p.margin, y: rewardY, w: w, h: rewardH,
+      // 右侧宝箱广告入口：不另占一行，文本宽度同步收窄
+      chest: {
+        x: p.margin + w - 62 * s,
+        y: rewardY + (rewardH - 26 * s) / 2,
+        w: 52 * s,
+        h: 26 * s
+      },
+      textW: w - 122 * s
+    },
     cta: { x: 24 * s, y: ctaY, w: p.w - 48 * s, h: ctaH }
   };
 };
@@ -945,7 +962,25 @@ Layout.prototype.checkin = function () {
         h: 5 * s
       }
     },
-    makeup: { x: p.margin, y: makeupY, w: w, h: makeupH },
+    makeup: {
+      x: p.margin, y: makeupY, w: w, h: makeupH,
+      // 无补签卡时：看视频补给 + 商店两个 26px 小按钮
+      btnW: 50 * s,
+      btnH: 26 * s,
+      ad: {
+        x: p.margin + w - 116 * s,
+        y: makeupY + (makeupH - 26 * s) / 2,
+        w: 50 * s,
+        h: 26 * s
+      },
+      shop: {
+        x: p.margin + w - 60 * s,
+        y: makeupY + (makeupH - 26 * s) / 2,
+        w: 50 * s,
+        h: 26 * s
+      },
+      textW: w - 136 * s
+    },
     claim: { x: 24 * s, y: claimY, w: p.w - 48 * s, h: claimH }
   };
 };

@@ -99,6 +99,33 @@ module.exports = {
     { id: 'skin-night', type: 'skin', price: 800, amount: 1 }
   ],
 
+  // S6 广告：只接微信官方激励视频/插屏，不接第三方 SDK。
+  // 广告位 ID 是客户端可见配置；广告未审核或平台不可用时入口自动隐藏。
+  ADS_ENABLED: true,
+  AD_INTERSTITIAL_ENABLED: true,
+  AD_UNITS: {
+    // 一个激励视频位服务四个奖励场景：结算翻倍/提示补给/每日宝箱/补签卡补给
+    rewarded: 'adunit-ef030453ad9cd42f',
+    interstitial: 'adunit-0fcdf1ec93355317'
+  },
+  AD_LIMITS: {
+    unlockClears: 10,          // 完成 10 关前不出现任何广告入口
+    mainLevelMin: 11,          // 主线结算翻倍从第 11 关起
+    dailyTotal: 8,             // 激励视频每日总次数
+    result: 3,                 // 结算翻倍
+    hint: 5,                   // 提示补给
+    chest: 1,                  // 每日宝箱
+    makeupPerWeek: 1,          // 补签卡补给，每自然周
+    interstitialDaily: 3,
+    interstitialGapMs: 120000, // 两次插屏至少间隔 120 秒
+    retryMax: 2,
+    cooldownMs: 60000          // 加载失败后隐藏入口 60 秒
+  },
+  AD_REWARDS: {
+    chestCoins: 30,
+    chestFragments: 1
+  },
+
   // S8 好友排行：只用微信托管数据 + 开放数据域，不接后端/云开发
   LEADERBOARD_KEY_DAILY: 'md_daily_v1',
   LEADERBOARD_KEY_MAIN: 'md_main_v1',

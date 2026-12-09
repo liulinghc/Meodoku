@@ -9,6 +9,7 @@ var draw = require('../draw');
 var copy = require('../../data/copy');
 var hit = require('../hit');
 var format = require('../../core/format');
+var uiKit = require('../widgets/ui-kit');
 
 var PARTICLE_FAR = 10;
 var PARTICLE_NEAR = 14;
@@ -42,12 +43,16 @@ function ResultScene(app) {
   this.info = null;
   this.t = 0;
   this.particles = [];
+  this.adClaimed = false;
+  this.adLoading = false;
 }
 
 ResultScene.prototype.enter = function (params) {
   this.info = params || {};
   this.t = 0;
   this.particles = [];
+  this.adClaimed = false;
+  this.adLoading = false;
 
   var w = this.app.env.width;
   var theme = this.app.theme;
@@ -128,6 +133,7 @@ ResultScene.prototype.render = function (r) {
   this._renderRewardBurst(r, info);
   this._renderStats(r, info);
   this._renderReward(r, info);
+  this._renderAd(r, info);
   this._renderButtons(r, info);
   this._renderShare(r);
 };
@@ -547,6 +553,50 @@ ResultScene.prototype._renderReward = function (r, info) {
   ctx.restore();
 };
 
+/** 结算翻倍入口：只有首通有奖且未领取时展示；已领取保留“已领取”状态 */
+ResultScene.prototype._adVisible = function (info) {
+  if (this.adClaimed) return true;
+  return this.app.adReward.canResult(info);
+};
+
+ResultScene.prototype._startAd = function () {
+  if (this.adClaimed || this.adLoading) return;
+  var self = this;
+  var info = this.info || {};
+  this.adLoading = true;
+  this.app.audio.play('tap');
+  this.app.adReward.start('result', info, function (res) {
+    self.adLoading = false;
+    if (res.ok) {
+      self.adClaimed = true;
+      self.app.audio.play('reward');
+      return;
+    }
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
+  });
+};
+
+ResultScene.prototype._renderAd = function (r, info) {
+  if (!this._adVisible(info)) return;
+  var st = this._stage('buttons');
+  if (st.a <= 0) return;
+
+  var th = this.app.theme;
+  var a = this.L.ad;
+  var label = this.adClaimed ? format(copy.adResultDone, info.coins || 0) :
+    (this.adLoading ? copy.adLoading : copy.adResultBtn);
+
+  r.ctx.save();
+  r.ctx.globalAlpha = st.a;
+  r.ctx.translate(0, st.dy);
+  uiKit.button(r, a, label, th, {
+    style: this.adClaimed ? 'flat' : 'soft',
+    disabled: this.adClaimed || this.adLoading,
+    size: th.font.micro
+  });
+  r.ctx.restore();
+};
+
 ResultScene.prototype._renderButtons = function (r, info) {
   var th = this.app.theme;
   var s = this.app.layout.s;
@@ -597,7 +647,8 @@ ResultScene.prototype._renderButtons = function (r, info) {
   }
 
   if (!info.nextIndex && !info.daily) {
-    r.text(copy.resultAllDone || '', r.w / 2, L.cta.y - 18 * s, {
+    // 末关没有“下一关/地图”按钮，用同一槽位放通关提示，避免压住广告入口
+    r.text(copy.resultAllDone || '', r.w / 2, L.map.y + L.map.h / 2, {
       size: th.font.micro,
       color: th.color.textSoft,
       align: 'center'
@@ -648,6 +699,12 @@ ResultScene.prototype.onTouchEnd = function (x, y, isTap) {
     return;
   }
 
+  if ((this.app.motionOff() || this.t >= STAGE.buttons) &&
+    this._adVisible(info) && hit.inRect(x, y, L.ad)) {
+    this._startAd();
+    return;
+  }
+
   if (hit.inRect(x, y, L.cta)) {
     if (info.daily) this._toHome();
     else if (info.nextIndex) this._next();
@@ -674,6 +731,7 @@ ResultScene.prototype._next = function () {
 };
 
 ResultScene.prototype._toMap = function () {
+  this.app.adReward.armInterstitial();
   this.app.sm.pop();
   var top = this.app.sm.top();
   if (top && top.sceneName === 'game') this.app.sm.pop();

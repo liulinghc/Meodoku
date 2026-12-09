@@ -56,6 +56,29 @@ var gameClubLog = {
   shows: 0,
   failNext: false
 };
+var adLog = {
+  rewardedCreated: 0,
+  interstitialCreated: 0,
+  rewardedUnit: '',
+  interstitialUnit: '',
+  rewardedShows: 0,
+  interstitialShows: 0,
+  rewardedLoads: 0,
+  interstitialLoads: 0,
+  onLoad: 0,
+  onError: 0,
+  onClose: 0,
+  mode: 'success',      // success | notended | manual | fail
+  interstitialFail: false,
+  rewardedClose: null,
+  emitClose: function (ended) {
+    if (adLog.rewardedClose) adLog.rewardedClose({ isEnded: !!ended });
+  },
+  reset: function () {
+    adLog.mode = 'success';
+    adLog.interstitialFail = false;
+  }
+};
 
 function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; this.images = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
@@ -244,6 +267,67 @@ global.wx = {
   saveImageToPhotosAlbum: function (opts) {
     shareLog.albumSaves.push(opts.filePath);
     if (opts.success) opts.success({});
+  },
+  // 广告桩：同步 thenable，方便同步冒烟断言；真实广告为异步原生组件
+  createRewardedVideoAd: function (opts) {
+    adLog.rewardedCreated++;
+    adLog.rewardedUnit = opts && opts.adUnitId;
+    var ad = {
+      onLoad: function (fn) { adLog.onLoad++; if (fn) fn(); },
+      onError: function (fn) { adLog.onError++; },
+      onClose: function (fn) { adLog.onClose++; adLog.rewardedClose = fn; },
+      load: function () {
+        adLog.rewardedLoads++;
+        if (adLog.mode === 'fail') {
+          return { then: function () { return this; }, catch: function (fn) { if (fn) fn({ errMsg: 'mock load fail' }); return this; } };
+        }
+        return { then: function (ok) { if (ok) ok({}); return this; }, catch: function () { return this; } };
+      },
+      show: function () {
+        adLog.rewardedShows++;
+        if (adLog.mode === 'fail') {
+          return { then: function () { return this; }, catch: function (fn) { if (fn) fn({ errMsg: 'mock fill fail' }); return this; } };
+        }
+        if (adLog.mode === 'success' || adLog.mode === 'notended') {
+          if (adLog.rewardedClose) {
+            adLog.rewardedClose({ isEnded: adLog.mode === 'success' });
+          }
+        }
+        return { then: function (ok) { if (ok) ok({}); return this; }, catch: function () { return this; } };
+      },
+      destroy: function () {}
+    };
+    return ad;
+  },
+  createInterstitialAd: function (opts) {
+    adLog.interstitialCreated++;
+    adLog.interstitialUnit = opts && opts.adUnitId;
+    return {
+      onLoad: function () {},
+      onError: function () {},
+      onClose: function () {},
+      load: function () {
+        adLog.interstitialLoads++;
+        return {
+          then: function (ok) { if (ok) ok({}); return this; },
+          catch: function () { return this; }
+        };
+      },
+      show: function () {
+        adLog.interstitialShows++;
+        if (adLog.interstitialFail) {
+          return {
+            then: function () { return this; },
+            catch: function (fn) { if (fn) fn({ errMsg: 'mock interstitial fail' }); return this; }
+          };
+        }
+        return {
+          then: function (ok) { if (ok) ok({}); return this; },
+          catch: function () { return this; }
+        };
+      },
+      destroy: function () {}
+    };
   },
   // 音效桩：只记录播放了哪个文件，不真正发声
   createInnerAudioContext: function () {
@@ -3582,8 +3666,8 @@ for (var gci = 0; gci < copy.privacySections.length; gci++) {
     break;
   }
 }
-check('隐私政策扩为 10 节并说明可选好友排行',
-  copy.privacySections.length === 10 &&
+check('隐私政策扩为 11 节并说明可选好友排行',
+  copy.privacySections.length === 11 &&
   !!rankPrivacySec &&
   /默认关闭/.test(rankPrivacySec.title + rankPrivacySec.body) &&
   /不设任何奖励/.test(rankPrivacySec.body) &&
@@ -3604,6 +3688,30 @@ check('隐私政策说明排行与分享需要联网且默认关闭',
       /默认关闭/.test(sec.body) &&
       /核心玩法.*离线/.test(sec.body);
   }));
+
+var adPrivacySec = null;
+for (var api = 0; api < copy.privacySections.length; api++) {
+  if (String(copy.privacySections[api].title).indexOf('广告') !== -1) {
+    adPrivacySec = copy.privacySections[api];
+    break;
+  }
+}
+check('隐私政策新增第 10 节广告并说明可选 / 完整观看 / 无第三方',
+  !!adPrivacySec &&
+  adPrivacySec.title.indexOf('10.') === 0 &&
+  /激励视频/.test(adPrivacySec.body) &&
+  /插屏/.test(adPrivacySec.body) &&
+  /完整观看/.test(adPrivacySec.body) &&
+  /提前关闭/.test(adPrivacySec.body) &&
+  /不会扣除/.test(adPrivacySec.body) &&
+  /第三方广告/.test(adPrivacySec.body) &&
+  /首日不展示/.test(adPrivacySec.body) &&
+  copy.privacySections[10].title.indexOf('11. 联系我们') === 0,
+  adPrivacySec ? adPrivacySec.title : 'missing');
+check('设置关于行不再宣称无广告',
+  copy.settingsAboutLine2.indexOf('广告可选') !== -1 &&
+  copy.settingsAboutLine2.indexOf('无广告') === -1,
+  copy.settingsAboutLine2);
 
 var rankKV = function (key, obj) {
   return { key: key, value: JSON.stringify(obj) };
@@ -4102,6 +4210,447 @@ configUI.LEADERBOARD_ENTRY_ENABLED = false;
 rankLog.auth = 'undetermined';
 rankLog.autoDeliver = true;
 networkType = 'wifi';
+
+/* ---------------- 7g. S6 广告（激励视频 / 插屏） ---------------- */
+
+console.log('[7g] S6 广告（微信激励视频 / 插屏）');
+(function () {
+  var configAd = require('../js/data/config');
+  var platformAds = require('../js/platform/ads');
+  var clockAd = require('../js/core/clock');
+  var dateAd = require('../js/core/date');
+  var ProgressSvc = require('../js/services/progress');
+  var DailySvc = require('../js/services/daily');
+  var SigninSvc = require('../js/services/signin');
+  var AdRewardSvc = require('../js/services/ad-reward');
+
+  function at(y, m, d, h, mi) {
+    return new Date(y, m - 1, d, h || 10, mi || 0, 0, 0).getTime();
+  }
+  clockAd.setSource(function () { return at(2026, 12, 9, 10, 0); });
+  var TODAY = dateAd.key(clockAd.now());
+  var YESTERDAY = dateAd.add(TODAY, -1);
+
+  function makeAds(cleared) {
+    var save = {
+      data: Save.defaults(),
+      dirty: false,
+      touch: function () { this.dirty = true; }
+    };
+    var progress = new ProgressSvc(save);
+    var daily = new DailySvc(progress);
+    var signin = new SigninSvc(progress, daily);
+    var ads = new AdRewardSvc(progress, daily, signin);
+    ads.init();
+    for (var i = 1; i <= (cleared || 0); i++) {
+      progress.completeLevel(i, { paws: 1, timeMs: 1000 });
+    }
+    return {
+      save: save,
+      progress: progress,
+      daily: daily,
+      signin: signin,
+      ads: ads
+    };
+  }
+
+  check('S6 广告位为真实 ID 且默认开启',
+    configAd.ADS_ENABLED === true &&
+    configAd.AD_INTERSTITIAL_ENABLED === true &&
+    configAd.AD_UNITS.rewarded === 'adunit-ef030453ad9cd42f' &&
+    configAd.AD_UNITS.interstitial === 'adunit-0fcdf1ec93355317' &&
+    configAd.AD_LIMITS.dailyTotal === 8 &&
+    configAd.AD_LIMITS.result === 3 &&
+    configAd.AD_LIMITS.hint === 5 &&
+    configAd.AD_LIMITS.chest === 1 &&
+    configAd.AD_LIMITS.makeupPerWeek === 1 &&
+    configAd.AD_LIMITS.interstitialDaily === 3 &&
+    configAd.AD_LIMITS.interstitialGapMs === 120000 &&
+    configAd.AD_REWARDS.chestCoins === 30 &&
+    configAd.AD_REWARDS.chestFragments === 1);
+  check('广告平台能力可用（冒烟桩提供官方接口）',
+    platformAds.rewardedSupported() && platformAds.interstitialSupported());
+
+  /* ---- 门槛：10 关前全部隐藏；主线翻倍从第 11 关起 ---- */
+  var g = makeAds(9);
+  g.save.data.coins = 0;
+  g.save.data.tickets = 0;
+  g.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  g.save.data.daily.history[TODAY] = { timeMs: 60000, paws: 2 };
+  var mainInfo = { levelIndex: 11, firstClear: true, coins: 20 };
+  check('完成 10 关前四个激励入口全部不出现',
+    !g.ads.canResult(mainInfo) &&
+    !g.ads.canHint() &&
+    !g.ads.canChest() &&
+    !g.ads.canMakeup());
+
+  g.progress.completeLevel(10, { paws: 1, timeMs: 1000 });
+  g.save.data.coins = 0;
+  check('完成 10 关后开放，主线翻倍只从第 11 关起',
+    g.ads.canResult(mainInfo) &&
+    !g.ads.canResult({ levelIndex: 10, firstClear: true, coins: 20 }) &&
+    !g.ads.canResult({ levelIndex: 11, firstClear: true, coins: 20, replay: true }) &&
+    !g.ads.canResult({ levelIndex: 11, firstClear: true, coins: 20, guarded: true }) &&
+    g.ads.canResult({ daily: true, firstClear: true, coins: 80 }) &&
+    g.ads.canHint() &&
+    g.ads.canChest() &&
+    g.ads.canMakeup());
+
+  configAd.ADS_ENABLED = false;
+  check('ADS_ENABLED 关闭时四个入口全部不出现',
+    !g.ads.canResult(mainInfo) && !g.ads.canHint() &&
+    !g.ads.canChest() && !g.ads.canMakeup());
+  configAd.ADS_ENABLED = true;
+
+  /* ---- 激励视频：完整观看才发奖；提前关闭不发奖 ---- */
+  adLog.reset();
+  var r = makeAds(10);
+  r.save.data.ads.firstDate = YESTERDAY;
+  r.save.data.coins = 50;
+  var createdBefore = adLog.rewardedCreated;
+  var coins0 = r.progress.coins();
+  var resultAck = null;
+  var acceptedR = r.ads.start('result', mainInfo, function (res) {
+    resultAck = res;
+  });
+  check('激励视频完整观看后结算金币翻倍',
+    acceptedR === true &&
+    !!resultAck && resultAck.ok === true && resultAck.gain.coins === 20 &&
+    r.progress.coins() === coins0 + 20 &&
+    r.save.data.ads.counts.result === 1 &&
+    r.save.data.ads.counts.total === 1,
+    resultAck ? JSON.stringify(resultAck) : 'no ack');
+  check('激励视频只创建一个单例且使用配置广告位',
+    adLog.rewardedCreated === createdBefore + 1 &&
+    adLog.rewardedUnit === configAd.AD_UNITS.rewarded);
+
+  adLog.mode = 'manual';
+  var busyAck = null;
+  var pendingAck = null;
+  var coinsBeforeManual = r.progress.coins();
+  var acceptedM = r.ads.start('result', mainInfo, function (res) {
+    pendingAck = res;
+  });
+  var acceptedBusy = r.ads.start('result', mainInfo, function (res) {
+    busyAck = res;
+  });
+  adLog.emitClose(false);
+  check('播放期间重复点击返回 busy，提前关闭不发奖不扣资源',
+    acceptedM === true && acceptedBusy === false &&
+    !!busyAck && busyAck.reason === 'busy' &&
+    !!pendingAck && pendingAck.ok === false && pendingAck.reason === 'notended' &&
+    r.progress.coins() === coinsBeforeManual &&
+    r.save.data.ads.counts.result === 1 &&
+    r.save.data.ads.counts.total === 1,
+    pendingAck ? JSON.stringify(pendingAck) : 'no ack');
+  adLog.reset();
+
+  /* ---- 提示补给：券 0 且金币 <45 才出现，只发 1 张券 ---- */
+  adLog.reset();
+  var h = makeAds(10);
+  h.save.data.ads.firstDate = YESTERDAY;
+  h.save.data.tickets = 0;
+  h.save.data.coins = 10;
+  var hintAck = null;
+  var hintBefore = h.progress.tickets();
+  var acceptedH = h.ads.start('hint', null, function (res) { hintAck = res; });
+  check('提示补给只发 1 张券且不自动使用',
+    acceptedH === true && !!hintAck && hintAck.ok === true &&
+    hintAck.gain.tickets === 1 &&
+    hintBefore === 0 && h.progress.tickets() === 1 &&
+    h.save.data.ads.counts.hint === 1 &&
+    !h.ads.canHint());
+  var h2 = makeAds(10);
+  h2.save.data.ads.firstDate = YESTERDAY;
+  h2.save.data.tickets = 0;
+  h2.save.data.coins = configAd.HINT_COIN_COST;
+  var h3 = makeAds(10);
+  h3.save.data.ads.firstDate = YESTERDAY;
+  h3.save.data.tickets = 1;
+  h3.save.data.coins = 0;
+  check('提示券足够或金币足够时不出现广告补给',
+    !h2.ads.canHint() && !h3.ads.canHint());
+
+  /* ---- 每日宝箱：当日每日通关后 1 次/日 ---- */
+  adLog.reset();
+  var c = makeAds(10);
+  c.save.data.ads.firstDate = YESTERDAY;
+  c.save.data.daily.history[TODAY] = { timeMs: 60000, paws: 2 };
+  var chestCoins0 = c.progress.coins();
+  var chestFrag0 = c.progress.fragments();
+  var chestAck = null;
+  var acceptedC = c.ads.start('chest', null, function (res) { chestAck = res; });
+  check('每日宝箱完整观看发 30 金币 + 1 碎片且每日一次',
+    acceptedC === true && !!chestAck && chestAck.ok === true &&
+    chestAck.gain.coins === 30 && chestAck.gain.fragments === 1 &&
+    c.progress.coins() === chestCoins0 + 30 &&
+    c.progress.fragments() === chestFrag0 + 1 &&
+    c.save.data.ads.counts.chest === 1 &&
+    !c.ads.canChest());
+  var c2 = makeAds(10);
+  c2.save.data.ads.firstDate = YESTERDAY;
+  c2.save.data.daily.history[TODAY] = { timeMs: 60000, paws: 2 };
+  c2.save.data.daily.timeGuardDate = TODAY;
+  check('时间回拨受限日不出现每日宝箱', !c2.ads.canChest());
+
+  /* ---- 补签卡补给：漏 1 天且无卡，每周 1 次 ---- */
+  adLog.reset();
+  var m = makeAds(10);
+  m.save.data.ads.firstDate = YESTERDAY;
+  m.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  m.save.data.makeupCards = 0;
+  var makeupAck = null;
+  var acceptedMk = m.ads.start('makeup', null, function (res) { makeupAck = res; });
+  check('补签卡补给只加 1 张卡且不自动补签',
+    acceptedMk === true && !!makeupAck && makeupAck.ok === true &&
+    makeupAck.gain.makeup === 1 &&
+    m.progress.makeupCards() === 1 &&
+    m.save.data.ads.makeupCount === 1 &&
+    !m.ads.canMakeup());
+  var m2 = makeAds(10);
+  m2.save.data.ads.firstDate = YESTERDAY;
+  m2.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  m2.save.data.makeupCards = 0;
+  m2.save.data.ads.makeupCount = 1;
+  var m3 = makeAds(10);
+  m3.save.data.ads.firstDate = YESTERDAY;
+  m3.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  m3.save.data.makeupCards = 0;
+  m3.save.data.signin.makeupUsed = configAd.MAKEUP_WEEKLY_LIMIT;
+  m3.save.data.signin.makeupWeek = dateAd.weekKey(TODAY);
+  check('补签卡每周限 1 次且不绕过补签上限',
+    !m2.ads.canMakeup() && !m3.ads.canMakeup());
+
+  /* ---- 频控：每日总量 / 跨日重置 / 跨周重置 ---- */
+  adLog.reset();
+  var cap = makeAds(10);
+  cap.save.data.ads.firstDate = YESTERDAY;
+  cap.save.data.coins = 0;
+  cap.save.data.tickets = 0;
+  cap.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  cap.save.data.daily.history[TODAY] = { timeMs: 60000, paws: 2 };
+  var capOks = 0;
+  for (var ci = 0; ci < 3; ci++) {
+    cap.ads.start('result', mainInfo, function (res) { if (res.ok) capOks++; });
+  }
+  check('结算翻倍每日限 3 次',
+    capOks === 3 && cap.save.data.ads.counts.result === 3 &&
+    !cap.ads.canResult(mainInfo));
+  cap.save.data.ads.counts.total = 8;
+  cap.save.data.ads.counts.result = 0;
+  cap.save.data.ads.counts.hint = 0;
+  cap.save.data.ads.counts.chest = 0;
+  cap.save.data.ads.makeupCount = 0;
+  cap.save.data.coins = 0;
+  cap.save.data.tickets = 0;
+  check('激励视频每日总计 8 次后四个入口全部关闭',
+    !cap.ads.canResult(mainInfo) &&
+    !cap.ads.canHint() &&
+    !cap.ads.canChest() &&
+    !cap.ads.canMakeup());
+  cap.save.data.ads.date = dateAd.add(TODAY, -1);
+  cap.ads.init();
+  check('跨自然日重置激励计数且保留首日记录',
+    cap.save.data.ads.counts.total === 0 &&
+    cap.save.data.ads.firstDate === YESTERDAY &&
+    cap.ads.canResult(mainInfo));
+  cap.save.data.ads.week = dateAd.add(dateAd.weekKey(TODAY), -7);
+  cap.save.data.ads.makeupCount = 1;
+  cap.ads.init();
+  check('跨自然周重置补签卡补给次数',
+    cap.save.data.ads.makeupCount === 0);
+
+  /* ---- 插屏：首日不弹 / 每日 3 次 / 间隔 120 秒 / 失败静默 ---- */
+  adLog.reset();
+  var inter = makeAds(10);
+  inter.ads.armInterstitial();
+  check('插屏使用首日不展示',
+    inter.ads.takeInterstitial() === false);
+  inter.save.data.ads.firstDate = YESTERDAY;
+  inter.save.data.ads.lastInterstitialAt = 0;
+  inter.ads.armInterstitial();
+  var interCreatedBefore = adLog.interstitialCreated;
+  check('次日结算返回地图后可展示并记账',
+    inter.ads.takeInterstitial() === true &&
+    inter.save.data.ads.counts.interstitial === 1 &&
+    inter.save.data.ads.lastInterstitialAt === clockAd.now());
+  check('插屏只创建一个实例且使用配置广告位',
+    inter.ads.showInterstitial() === true &&
+    adLog.interstitialCreated === interCreatedBefore + 1 &&
+    adLog.interstitialUnit === configAd.AD_UNITS.interstitial);
+  inter.ads.armInterstitial();
+  check('插屏 120 秒间隔内不重复',
+    inter.ads.takeInterstitial() === false);
+  clockAd.setSource(function () { return at(2026, 12, 9, 10, 3); });
+  inter.ads.armInterstitial();
+  check('间隔超过 120 秒后可再次展示',
+    inter.ads.takeInterstitial() === true &&
+    inter.save.data.ads.counts.interstitial === 2);
+  inter.save.data.ads.counts.interstitial = configAd.AD_LIMITS.interstitialDaily;
+  inter.save.data.ads.lastInterstitialAt = clockAd.now() - 200000;
+  inter.ads.armInterstitial();
+  check('插屏每日最多 3 次',
+    inter.ads.takeInterstitial() === false);
+  inter.save.data.ads.counts.interstitial = 0;
+  inter.save.data.ads.lastInterstitialAt = 0;
+  inter.ads.armInterstitial();
+  inter.ads.takeInterstitial();
+  var showsBeforeFail = adLog.interstitialShows;
+  var loadsBeforeFail = adLog.interstitialLoads;
+  adLog.interstitialFail = true;
+  var failShown = inter.ads.showInterstitial();
+  check('插屏加载失败静默且只重试一次',
+    failShown === true &&
+    adLog.interstitialShows - showsBeforeFail === 2 &&
+    adLog.interstitialLoads - loadsBeforeFail === 1);
+  adLog.interstitialFail = false;
+  adLog.reset();
+})();
+
+(function () {
+  /* ---- 结算页按钮：只发一次；10 关前/第 10 关不画 ---- */
+  var configAd = require('../js/data/config');
+  var clockAd = require('../js/core/clock');
+  var dateAd = require('../js/core/date');
+  var ProgressSvc = require('../js/services/progress');
+  var DailySvc = require('../js/services/daily');
+  var SigninSvc = require('../js/services/signin');
+  var AdRewardSvc = require('../js/services/ad-reward');
+  var LayoutSvc = require('../js/ui/layout');
+
+  var REAL_NOW = function () { return Date.now(); };
+  function at(y, m, d, h) {
+    return new Date(y, m - 1, d, h || 10, 0, 0, 0).getTime();
+  }
+  clockAd.setSource(function () { return at(2026, 12, 9, 10, 0); });
+  var TODAY = dateAd.key(clockAd.now());
+  var YESTERDAY = dateAd.add(TODAY, -1);
+
+  function makeAds(cleared) {
+    var save = {
+      data: Save.defaults(),
+      dirty: false,
+      touch: function () { this.dirty = true; }
+    };
+    var progress = new ProgressSvc(save);
+    var daily = new DailySvc(progress);
+    var signin = new SigninSvc(progress, daily);
+    var ads = new AdRewardSvc(progress, daily, signin);
+    ads.init();
+    for (var i = 1; i <= (cleared || 0); i++) {
+      progress.completeLevel(i, { paws: 1, timeMs: 1000 });
+    }
+    return { save: save, progress: progress, ads: ads };
+  }
+
+  var uiAds = makeAds(10);
+  uiAds.save.data.ads.firstDate = YESTERDAY;
+  var oldAd = app.adReward;
+  app.adReward = uiAds.ads;
+  adLog.reset();
+
+  var baseInfo = {
+    levelIndex: 11,
+    n: 6,
+    timeMs: 42000,
+    moves: 10,
+    hints: 0,
+    mistakes: 0,
+    paws: 2,
+    coins: 20,
+    firstClear: true,
+    isNewBest: false,
+    bestTimeMs: 0,
+    newCats: [],
+    newAchievements: [],
+    nextIndex: 12
+  };
+  app.sm.push('result', baseInfo);
+  frames(app, 60);
+  var RL = app.layout.result();
+  var uiCoins0 = uiAds.progress.coins();
+  tap(RL.ad.x + RL.ad.w / 2, RL.ad.y + RL.ad.h / 2);
+  check('结算页广告按钮位于奖励与主按钮之间且可领取',
+    sceneName(app) === 'result' &&
+    app.sm.top().adClaimed === true &&
+    uiAds.progress.coins() === uiCoins0 + 20,
+    'coins=' + uiAds.progress.coins());
+  tap(RL.ad.x + RL.ad.w / 2, RL.ad.y + RL.ad.h / 2);
+  check('结算页重复点击广告按钮不重复发奖',
+    uiAds.progress.coins() === uiCoins0 + 20 &&
+    uiAds.save.data.ads.counts.result === 1);
+  app.sm.pop();
+  frames(app, 1);
+
+  var lv10Ads = makeAds(10);
+  lv10Ads.save.data.ads.firstDate = YESTERDAY;
+  app.adReward = lv10Ads.ads;
+  var lowInfo = {};
+  for (var k in baseInfo) if (baseInfo.hasOwnProperty(k)) lowInfo[k] = baseInfo[k];
+  lowInfo.levelIndex = 10;
+  app.sm.push('result', lowInfo);
+  frames(app, 60);
+  check('主线第 10 关结算不显示广告按钮',
+    app.renderer.ctx.texts.indexOf(copy.adResultBtn) === -1);
+  app.sm.pop();
+  frames(app, 1);
+
+  /* ---- 结算 → 地图：pop 回已有地图后延迟触发一次插屏 ---- */
+  var interTaken = 0;
+  var interShown = 0;
+  app.adReward = {
+    takeInterstitial: function () {
+      interTaken++;
+      // 第一次是地图首次 enter（未 arm），第二次是结算返回时的 resume
+      return interTaken === 2;
+    },
+    showInterstitial: function () { interShown++; return true; }
+  };
+  app.sm.push('levelmap');
+  app.sm.push('result');
+  app.sm.pop();
+  frames(app, 15);
+  check('结算 pop 回地图后延迟展示一次插屏',
+    interTaken === 2 && interShown === 1 &&
+    app.sm.top().interstitialPending === false,
+    'taken=' + interTaken + ' shown=' + interShown);
+  app.sm.pop();
+  frames(app, 1);
+  app.adReward = oldAd;
+
+  /* ---- 320×568 布局：广告按钮夹在奖励与主按钮之间 ---- */
+  var L375 = new LayoutSvc({
+    width: 375, height: 812, dpr: 2, safeTop: 44, safeBottom: 34,
+    menu: { bottom: 56 }
+  });
+  var L320 = new LayoutSvc({
+    width: 320, height: 568, dpr: 2, safeTop: 20, safeBottom: 0
+  });
+  function adLayoutOk(L) {
+    var r = L.result();
+    var d = L.daily();
+    var c = L.checkin();
+    return r.ad.y >= r.stats.y + r.stats.h &&
+      r.ad.y > r.reward.cy &&
+      r.ad.y + r.ad.h <= r.cta.y &&
+      r.ad.x >= r.margin &&
+      r.ad.x + r.ad.w <= L.w - r.margin + 0.5 &&
+      d.reward.chest.x >= d.reward.x + d.reward.textW &&
+      d.reward.chest.x + d.reward.chest.w <= d.reward.x + d.reward.w &&
+      d.reward.chest.y >= d.reward.y &&
+      d.reward.chest.y + d.reward.chest.h <= d.reward.y + d.reward.h &&
+      c.makeup.ad.x >= c.makeup.x + c.makeup.textW &&
+      c.makeup.ad.x + c.makeup.ad.w <= c.makeup.shop.x &&
+      c.makeup.shop.x + c.makeup.shop.w <= c.makeup.x + c.makeup.w &&
+      c.makeup.ad.y >= c.makeup.y &&
+      c.makeup.ad.y + c.makeup.ad.h <= c.makeup.y + c.makeup.h;
+  }
+  check('广告入口在 375×812 布局内不重叠', adLayoutOk(L375));
+  check('广告入口在 320×568 布局内不重叠', adLayoutOk(L320));
+
+  clockAd.setSource(REAL_NOW);
+  adLog.reset();
+})();
 
 /* ---------------- 8. 小屏布局 ---------------- */
 

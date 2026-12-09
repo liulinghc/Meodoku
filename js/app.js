@@ -23,6 +23,7 @@ var Achievements = require('./services/achievements');
 var Shop = require('./services/shop');
 var Leaderboard = require('./services/leaderboard');
 var GameClub = require('./services/game-club');
+var AdReward = require('./services/ad-reward');
 var settings = require('./services/settings');
 
 var Toast = require('./ui/widgets/toast');
@@ -67,6 +68,8 @@ function App() {
   this.shop = new Shop(this.progress);
   this.leaderboard = new Leaderboard(this.progress, this.daily);
   this.gameClub = new GameClub();
+  this.adReward = new AdReward(this.progress, this.daily, this.signin);
+  this.adReward.init();
   this.applySkin();
   this.applySettings();
 
@@ -150,6 +153,8 @@ App.prototype.start = function () {
       self.metaRefresh();
       // 排行成绩补传 / 待删除重试；未开启时不做任何事
       self.leaderboard.onShow();
+      // 广告加载失败后的冷却在回到前台时解除，但不自动预加载
+      self.adReward.onShow();
       // 从分享卡进入 / 切回前台时，才按 query 路由到可达页面
       self.share.handleShow(options);
     },

@@ -14,10 +14,12 @@ function DailyScene(app) {
   this.app = app;
   this.L = null;
   this.t = 0;
+  this.chestLoading = false;
 }
 
 DailyScene.prototype.enter = function () {
   this.t = 0;
+  this.chestLoading = false;
   this.app.daily.noteSeen();
   this.app.metaRefresh();
 };
@@ -257,12 +259,49 @@ DailyScene.prototype._renderReward = function (r, st) {
   r.text(rewardDesc, c.x + 54 * s, c.y + 38 * s, {
     size: th.font.micro,
     color: st.guarded ? th.color.conflict : th.color.textSoft,
-    maxWidth: c.w - 70 * s
+    maxWidth: L.reward.textW
   });
   r.text(format(copy.dailyStreakBonus, config.DAILY_STREAK_BONUS_MAX), c.x + 54 * s, c.y + 53 * s, {
     size: th.font.micro,
     color: th.color.gold,
-    maxWidth: c.w - 70 * s
+    maxWidth: L.reward.textW
+  });
+
+  this._renderChest(r);
+};
+
+/** 今日首通后的宝箱：1 次/日，领取后隐藏，不占额外纵向空间 */
+DailyScene.prototype._chestVisible = function () {
+  return this.chestLoading || this.app.adReward.canChest();
+};
+
+DailyScene.prototype._renderChest = function (r) {
+  if (!this._chestVisible()) return;
+  var th = this.app.theme;
+  var a = this.L.reward.chest;
+  uiKit.button(r, a, this.chestLoading ? copy.adLoadingShort : copy.adChestBtn, th, {
+    style: 'soft',
+    disabled: this.chestLoading,
+    size: th.font.micro
+  });
+};
+
+DailyScene.prototype._startChest = function () {
+  if (this.chestLoading) return;
+  var self = this;
+  this.chestLoading = true;
+  this.app.audio.play('tap');
+  this.app.adReward.start('chest', null, function (res) {
+    self.chestLoading = false;
+    if (res.ok) {
+      // 碎片可能刚好解锁新猫，立即刷新图鉴与成就状态
+      self.app.metaRefresh();
+      self.app.audio.play('reward');
+      self.app.toast.show(format(copy.adChestToast,
+        res.gain.coins, res.gain.fragments));
+      return;
+    }
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
   });
 };
 
@@ -301,6 +340,11 @@ DailyScene.prototype.onTouchEnd = function (x, y, isTap) {
 
   if (hit.inCircleLoose(x, y, L.share, 4)) {
     app.share.open(app.share.dailyContext(app.daily.status()));
+    return;
+  }
+
+  if (this._chestVisible() && hit.inRect(x, y, L.reward.chest)) {
+    this._startChest();
     return;
   }
 
