@@ -4706,6 +4706,14 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
         r.ad.w > r.reward.box.w &&
         r.cta.y - (r.ad.y + r.ad.h) >= 24 * L.s;
     }));
+  check('结算双按钮整体上移且距屏幕底部至少 24×s',
+    [L375, L320, L320M].every(function (L) {
+      var r = L.result(true);
+      var bottomGap = L.h - L.safeBottom - (r.map.y + r.map.h);
+      return r.cta.y + r.cta.h < r.map.y &&
+        bottomGap >= 24 * L.s - 0.5 &&
+        bottomGap <= 40 * L.s + 0.5;
+    }));
 
   clockAd.setSource(REAL_NOW);
   adLog.reset();

@@ -494,7 +494,9 @@ Layout.prototype.result = function (withAd) {
   var ctaH = 54 * s;
   var mapH = 44 * s;
   var gap = 12 * s;
-  var bottomPad = 10 * s;
+  // 底部留白从 10×s 提到 30×s：主按钮与“返回地图”整体上移，
+  // 不再贴着屏幕底边，也不影响信息卡与主 CTA 的间距守卫。
+  var bottomPad = 30 * s;
   var ctaY = h - this.safeBottom - bottomPad - mapH - gap - ctaH;
 
   var contentTop = topY;
