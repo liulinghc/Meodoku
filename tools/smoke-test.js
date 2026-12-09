@@ -4235,6 +4235,10 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
   var SigninSvc = require('../js/services/signin');
   var AdRewardSvc = require('../js/services/ad-reward');
 
+  // Node 桩环境也报告 platform=devtools；默认阻止真实广告，这里放行以测广告流程。
+  var AD_BLOCK_DEFAULT = configAd.AD_BLOCK_DEVTOOLS;
+  configAd.AD_BLOCK_DEVTOOLS = false;
+
   function at(y, m, d, h, mi) {
     return new Date(y, m - 1, d, h || 10, mi || 0, 0, 0).getTime();
   }
@@ -4281,6 +4285,21 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
     configAd.AD_REWARDS.chestFragments === 1);
   check('广告平台能力可用（冒烟桩提供官方接口）',
     platformAds.rewardedSupported() && platformAds.interstitialSupported());
+
+  // 开发者工具没有真实广告环境：不能调用 create/show，否则会触发
+  // operateWXDataForAd:fail system apperror；入口提示改用真机预览。
+  var devCreated = adLog.rewardedCreated;
+  var devShows = adLog.rewardedShows;
+  var devAck = null;
+  configAd.AD_BLOCK_DEVTOOLS = true;
+  var acceptedDev = platformAds.showRewarded(function (res) { devAck = res; });
+  check('开发者工具不调用真实广告并返回明确原因',
+    AD_BLOCK_DEFAULT === true &&
+    acceptedDev === false && !!devAck && devAck.reason === 'devtools' &&
+    adLog.rewardedCreated === devCreated &&
+    adLog.rewardedShows === devShows,
+    devAck ? JSON.stringify(devAck) : 'no ack');
+  configAd.AD_BLOCK_DEVTOOLS = false;
 
   /* ---- 门槛：10 关前全部隐藏；主线翻倍从第 11 关起 ---- */
   var g = makeAds(9);
@@ -4586,8 +4605,21 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
     app.sm.top().adClaimed === true &&
     uiAds.progress.coins() === uiCoins0 + 20,
     'coins=' + uiAds.progress.coins());
+  frames(app, 1);
+  check('看完激励视频弹出金币到账反馈',
+    !!app.sm.top().adGain && app.sm.top().adGain.coins === 20 &&
+    app.renderer.ctx.texts.indexOf(copy.adResultGainTitle) >= 0 &&
+    app.renderer.ctx.texts.indexOf(fmt(copy.adResultGainAmount, 20)) >= 0,
+    'texts=' + app.renderer.ctx.texts.join('/'));
+  // 点击主 CTA 位置：弹窗先吃掉这次点击，不穿透进下一关
+  tap(RL.cta.x + RL.cta.w / 2, RL.cta.y + RL.cta.h / 2);
+  frames(app, 1);
+  check('奖励弹窗拦截下层按钮，收下后留在结算页',
+    !app.sm.top().adGain && sceneName(app) === 'result',
+    'scene=' + sceneName(app));
   tap(RL.ad.x + RL.ad.w / 2, RL.ad.y + RL.ad.h / 2);
-  check('结算页重复点击广告按钮不重复发奖',
+  check('收下反馈后重复点击广告按钮不重复发奖',
+    !app.sm.top().adGain &&
     uiAds.progress.coins() === uiCoins0 + 20 &&
     uiAds.save.data.ads.counts.result === 1);
   app.sm.pop();
@@ -4979,6 +5011,19 @@ check('小屏结算分享圆钮在胶囊下方且在猫咪右侧留白',
   SRES.share.cx + SRES.share.r <= 320 + 0.5 &&
   SRES.share.cx - SRES.share.r > SRES.cat.cx + SRES.cat.r,
   'share=' + JSON.stringify(SRES.share));
+
+var SGAIN = small.adGain();
+check('小屏广告到账弹窗在屏内且按钮不压文案',
+  SGAIN.card.x >= 0 &&
+  SGAIN.card.x + SGAIN.card.w <= 320 + 0.5 &&
+  SGAIN.card.y >= small.topInset() - 0.5 &&
+  SGAIN.card.y + SGAIN.card.h <= 568 + 0.5 &&
+  SGAIN.coin.cy - SGAIN.coin.r >= SGAIN.card.y &&
+  SGAIN.amountY < SGAIN.ok.y &&
+  SGAIN.ok.x >= SGAIN.card.x &&
+  SGAIN.ok.x + SGAIN.ok.w <= SGAIN.card.x + SGAIN.card.w + 0.5 &&
+  SGAIN.ok.y + SGAIN.ok.h <= SGAIN.card.y + SGAIN.card.h + 0.5,
+  'card=' + JSON.stringify(SGAIN.card));
 
 var sShare2 = small.shareSheet(2);
 check('小屏分享面板两行与取消按钮都在屏内',

@@ -1166,7 +1166,8 @@ GameScene.prototype._startHintAd = function () {
       self.app.toast.show(copy.adHintToast);
       return;
     }
-    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded :
+      (res.reason === 'devtools' ? copy.adBlockedDevtools : copy.adUnavailable));
   });
 };
 

@@ -338,7 +338,8 @@ CheckinScene.prototype._startMakeupAd = function () {
       self.app.toast.show(copy.adMakeupToast);
       return;
     }
-    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded :
+      (res.reason === 'devtools' ? copy.adBlockedDevtools : copy.adUnavailable));
   });
 };
 

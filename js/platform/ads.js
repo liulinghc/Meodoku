@@ -18,12 +18,36 @@ function has(name) {
   return typeof wx !== 'undefined' && typeof wx[name] === 'function';
 }
 
+// 开发者工具没有真实广告环境，真实广告位会触发
+// operateWXDataForAd:fail system apperror。检测只做一次，真机不受影响。
+var devtoolsFlag;
+function isDevtools() {
+  if (devtoolsFlag !== undefined) return devtoolsFlag;
+  devtoolsFlag = false;
+  try {
+    if (typeof wx === 'undefined') return devtoolsFlag;
+    var info = typeof wx.getDeviceInfo === 'function' ? wx.getDeviceInfo() :
+      (typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() :
+        (typeof wx.getWindowInfo === 'function' ? wx.getWindowInfo() : null));
+    devtoolsFlag = !!(info && info.platform === 'devtools');
+  } catch (e) {
+    devtoolsFlag = false;
+  }
+  return devtoolsFlag;
+}
+
+function devtoolsBlocked() {
+  return config.AD_BLOCK_DEVTOOLS !== false && isDevtools();
+}
+
 function rewardedSupported() {
   return has('createRewardedVideoAd') &&
     !!(config.AD_UNITS && config.AD_UNITS.rewarded);
 }
 
 function interstitialSupported() {
+  // 插屏没有可见入口/奖励，开发者工具里直接跳过，避免记录一次假展示
+  if (devtoolsBlocked()) return false;
   return has('createInterstitialAd') &&
     !!(config.AD_UNITS && config.AD_UNITS.interstitial);
 }
@@ -92,6 +116,10 @@ function finish(p, result) {
  */
 function showRewarded(cb) {
   cb = cb || function () {};
+  if (devtoolsBlocked()) {
+    cb({ ok: false, reason: 'devtools' });
+    return false;
+  }
   if (!rewardedSupported()) {
     cb({ ok: false, reason: 'unsupported' });
     return false;

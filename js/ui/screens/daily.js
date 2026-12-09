@@ -301,7 +301,8 @@ DailyScene.prototype._startChest = function () {
         res.gain.coins, res.gain.fragments));
       return;
     }
-    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded : copy.adUnavailable);
+    self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded :
+      (res.reason === 'devtools' ? copy.adBlockedDevtools : copy.adUnavailable));
   });
 };
 

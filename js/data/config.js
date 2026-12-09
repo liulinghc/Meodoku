@@ -103,6 +103,10 @@ module.exports = {
   // 广告位 ID 是客户端可见配置；广告未审核或平台不可用时入口自动隐藏。
   ADS_ENABLED: true,
   AD_INTERSTITIAL_ENABLED: true,
+  // 开发者工具没有真实广告环境，调用真实广告位会报
+  // operateWXDataForAd:fail system apperror；这里跳过 SDK 调用，
+  // 入口保留并提示用真机预览。真机不受影响。
+  AD_BLOCK_DEVTOOLS: true,
   AD_UNITS: {
     // 一个激励视频位服务四个奖励场景：结算翻倍/提示补给/每日宝箱/补签卡补给
     rewarded: 'adunit-ef030453ad9cd42f',

@@ -565,6 +565,34 @@ Layout.prototype.result = function (withAd) {
   };
 };
 
+/* ---------------- 广告奖励弹窗 ---------------- */
+
+/** 激励视频完成后的领取反馈：奖励金额是主角，按钮只负责收下。 */
+Layout.prototype.adGain = function () {
+  var s = this.s;
+  var w = this.w;
+  var h = this.h;
+  var cardW = Math.min(w - 48 * s, 312 * s);
+  var cardH = 248 * s;
+  var x = (w - cardW) / 2;
+  var y = Math.max(this.topInset() + 12 * s, h / 2 - cardH / 2);
+  var pad = 22 * s;
+  var btnH = 44 * s;
+
+  return {
+    s: s,
+    card: { x: x, y: y, w: cardW, h: cardH },
+    coin: { cx: w / 2, cy: y + 58 * s, r: 25 * s },
+    titleY: y + 106 * s,
+    amountY: y + 144 * s,
+    noteY: y + 174 * s,
+    ok: {
+      x: x + pad, y: y + cardH - 18 * s - btnH,
+      w: cardW - 2 * pad, h: btnH
+    }
+  };
+};
+
 /* ---------------- 分享面板 ---------------- */
 
 /**
