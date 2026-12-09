@@ -171,6 +171,7 @@ module.exports = {
   resultBestTag: '最佳',
   resultBestTagNew: '新纪录',
   resultCoins: '金币 +%d',
+  resultFragments: '碎片 +%d',
   resultUnlockCatOne: '新猫咪 %s',
   resultUnlockCats: '新猫咪 ×%d',
   resultUnlockAchievements: '新成就 ×%d',

@@ -484,7 +484,7 @@ Layout.prototype.confirm = function () {
 
 /* ---------------- 结算界面 ---------------- */
 
-Layout.prototype.result = function () {
+Layout.prototype.result = function (withAd) {
   var s = this.s;
   var w = this.w;
   var h = this.h;
@@ -509,6 +509,26 @@ Layout.prototype.result = function () {
   var ribbonW = 62 * s;
   var ribbonH = 20 * s;
 
+  // 有广告时把奖励信息与入口并排成一行：奖励在左，广告大按钮在右。
+  // 整行紧跟信息卡下方，既放大按钮，也和主 CTA 拉开距离。
+  var rowH = 46 * s;
+  var rowGap = 8 * s;
+  var rowW = w - 2 * margin;
+  var rewardW = Math.round(rowW * 0.45);
+  var statsBottom = statsTop + statsH;
+  // 在信息卡与主 CTA 之间略微偏上放置，既有呼吸感，也不贴近“下一关”。
+  // 矮屏 + 微信胶囊会把信息卡下推，空间不足时优先保证与主 CTA 的 24×s 间距。
+  var rowY = statsBottom +
+    Math.max(12 * s, (ctaY - statsBottom - rowH) * 0.38);
+  if (ctaY - (rowY + rowH) < 24 * s) rowY = ctaY - rowH - 24 * s;
+  rowY = Math.max(statsBottom + 8 * s, rowY);
+  var reward = withAd
+    ? {
+      cy: rowY + rowH / 2,
+      box: { x: margin, y: rowY, w: rewardW, h: rowH }
+    }
+    : { cy: statsTop + statsH + 30 * s };
+
   return {
     s: s,
     margin: margin,
@@ -529,13 +549,13 @@ Layout.prototype.result = function () {
         h: ribbonH
       }
     },
-    reward: { cy: statsTop + statsH + 30 * s },
-    // 激励视频入口夹在奖励条与主按钮之间，26–28px 紧凑胶囊
+    reward: reward,
+    // 激励视频大按钮：与奖励块同高并排，高 46px，远离主 CTA
     ad: {
-      x: w / 2 - 92 * s,
-      y: ctaY - 40 * s,
-      w: 184 * s,
-      h: 28 * s
+      x: margin + rewardW + rowGap,
+      y: rowY,
+      w: rowW - rewardW - rowGap,
+      h: rowH
     },
     // 右上角分享圆钮：与首页圆钮同尺寸，已在微信胶囊下方
     share: { cx: w - margin - 18 * s, cy: topY + 18 * s, r: 18 * s },

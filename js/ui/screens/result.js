@@ -9,7 +9,6 @@ var draw = require('../draw');
 var copy = require('../../data/copy');
 var hit = require('../hit');
 var format = require('../../core/format');
-var uiKit = require('../widgets/ui-kit');
 
 var PARTICLE_FAR = 10;
 var PARTICLE_NEAR = 14;
@@ -119,8 +118,9 @@ ResultScene.prototype._hasReward = function (info) {
 ResultScene.prototype.render = function (r) {
   var app = this.app;
   var th = app.theme;
-  var L = app.layout.result();
   var info = this.info || {};
+  // 广告可见时才把奖励改为“奖励 + 大按钮”并排布局，隐藏时不占额外槽位
+  var L = app.layout.result(this._adVisible(info));
   this.L = L;
 
   r.fill(th.color.bg);
@@ -453,7 +453,8 @@ ResultScene.prototype._renderRewardBurst = function (r, info) {
   if (k <= 0 || k >= 1) return;
 
   var ctx = r.ctx;
-  var cx = r.w / 2;
+  var box = this.L.reward.box;
+  var cx = box ? box.x + box.w / 2 : r.w / 2;
   var cy = this.L.reward.cy;
   var ease = easeOut(k);
   var radius = 18 * s + 58 * s * ease;
@@ -478,6 +479,41 @@ ResultScene.prototype._renderRewardBurst = function (r, info) {
   ctx.restore();
 };
 
+/** 广告可见时的紧奖励块：与右侧大按钮同高，左侧显示本局金币与碎片 */
+ResultScene.prototype._renderRewardBox = function (r, info, box) {
+  var th = this.app.theme;
+  var s = this.app.layout.s;
+  var cy = box.y + box.h / 2;
+
+  r.roundRect(box.x, box.y, box.w, box.h, box.h / 2, th.color.highlight);
+
+  if (info.daily) {
+    draw.iconCoin(r, box.x + 16 * s, cy - 8 * s, 14 * s);
+    r.text(format(copy.resultCoins, info.coins || 0), box.x + 27 * s, cy - 7 * s, {
+      size: th.font.micro,
+      weight: '700',
+      color: th.color.text,
+      maxWidth: box.w - 33 * s
+    });
+    draw.iconStar(r, box.x + 16 * s, cy + 9 * s, 12 * s, th.color.gold);
+    r.text(format(copy.resultFragments, info.fragments || 0), box.x + 27 * s, cy + 10 * s, {
+      size: th.font.micro,
+      weight: '700',
+      color: th.color.text,
+      maxWidth: box.w - 33 * s
+    });
+    return;
+  }
+
+  draw.iconCoin(r, box.x + 19 * s, cy, 20 * s);
+  r.text(format(copy.resultCoins, info.coins || 0), box.x + 34 * s, cy + 1, {
+    size: th.font.body,
+    weight: '700',
+    color: th.color.text,
+    maxWidth: box.w - 40 * s
+  });
+};
+
 ResultScene.prototype._renderReward = function (r, info) {
   var th = this.app.theme;
   var s = this.app.layout.s;
@@ -493,6 +529,12 @@ ResultScene.prototype._renderReward = function (r, info) {
   ctx.translate(r.w / 2, cy + st.dy);
   ctx.scale(scale, scale);
   ctx.translate(-r.w / 2, -cy);
+
+  if (this.L.reward.box) {
+    this._renderRewardBox(r, info, this.L.reward.box);
+    ctx.restore();
+    return;
+  }
 
   if (info.daily) {
     if (info.guarded) {
@@ -582,18 +624,59 @@ ResultScene.prototype._renderAd = function (r, info) {
   if (st.a <= 0) return;
 
   var th = this.app.theme;
+  var s = this.app.layout.s;
   var a = this.L.ad;
   var label = this.adClaimed ? format(copy.adResultDone, info.coins || 0) :
     (this.adLoading ? copy.adLoading : copy.adResultBtn);
+  var cx = a.x + a.w / 2;
+  var cy = a.y + a.h / 2;
 
   r.ctx.save();
   r.ctx.globalAlpha = st.a;
   r.ctx.translate(0, st.dy);
-  uiKit.button(r, a, label, th, {
-    style: this.adClaimed ? 'flat' : 'soft',
-    disabled: this.adClaimed || this.adLoading,
-    size: th.font.micro
-  });
+
+  if (this.adClaimed) {
+    r.roundRect(a.x, a.y, a.w, a.h, a.h / 2, th.color.bgSunken);
+    r.text(label, cx, cy + 1, {
+      size: th.font.small,
+      weight: '700',
+      color: th.color.textSoft,
+      align: 'center',
+      maxWidth: a.w - 16 * s
+    });
+  } else if (this.adLoading) {
+    r.roundRect(a.x, a.y, a.w, a.h, a.h / 2, th.color.highlight);
+    r.text(label, cx, cy + 1, {
+      size: th.font.small,
+      weight: '700',
+      color: th.color.textSoft,
+      align: 'center',
+      maxWidth: a.w - 16 * s
+    });
+  } else {
+    // 金币色大按钮 + 立体底座 + 播放圆标：比次级胶囊更醒目，但仍低于主 CTA
+    r.roundRect(a.x, a.y + 3 * s, a.w, a.h, a.h / 2, th.color.coinDeep);
+    r.roundRect(a.x, a.y, a.w, a.h, a.h / 2, th.color.coinFace);
+    r.strokeRoundRect(a.x, a.y, a.w, a.h, a.h / 2,
+      draw.alpha(th.color.gold, 0.38), 1.5 * s);
+
+    var px = a.x + 22 * s;
+    r.circle(px, cy, 10 * s, th.color.card);
+    r.ctx.beginPath();
+    r.ctx.moveTo(px - 2.5 * s, cy - 4.5 * s);
+    r.ctx.lineTo(px + 4.5 * s, cy);
+    r.ctx.lineTo(px - 2.5 * s, cy + 4.5 * s);
+    r.ctx.closePath();
+    r.ctx.fillStyle = th.color.cta;
+    r.ctx.fill();
+
+    r.text(label, a.x + 38 * s, cy + 1, {
+      size: th.font.small,
+      weight: '800',
+      color: th.color.ink,
+      maxWidth: a.w - 44 * s
+    });
+  }
   r.ctx.restore();
 };
 

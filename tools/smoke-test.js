@@ -4578,7 +4578,7 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
   };
   app.sm.push('result', baseInfo);
   frames(app, 60);
-  var RL = app.layout.result();
+  var RL = app.sm.top().L;
   var uiCoins0 = uiAds.progress.coins();
   tap(RL.ad.x + RL.ad.w / 2, RL.ad.y + RL.ad.h / 2);
   check('结算页广告按钮位于奖励与主按钮之间且可领取',
@@ -4629,7 +4629,7 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
   frames(app, 1);
   app.adReward = oldAd;
 
-  /* ---- 320×568 布局：广告按钮夹在奖励与主按钮之间 ---- */
+  /* ---- 320×568 布局：奖励与广告并排，且与主 CTA 保持间距 ---- */
   var L375 = new LayoutSvc({
     width: 375, height: 812, dpr: 2, safeTop: 44, safeBottom: 34,
     menu: { bottom: 56 }
@@ -4637,13 +4637,21 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
   var L320 = new LayoutSvc({
     width: 320, height: 568, dpr: 2, safeTop: 20, safeBottom: 0
   });
+  // 短视频胶囊把内容下推后，仍要保证广告按钮不贴近主 CTA。
+  var L320M = new LayoutSvc({
+    width: 320, height: 568, dpr: 2, safeTop: 20, safeBottom: 0,
+    menu: { width: 87, height: 32, top: 48, right: 310, bottom: 80, left: 223 }
+  });
   function adLayoutOk(L) {
-    var r = L.result();
+    var r = L.result(true);
     var d = L.daily();
     var c = L.checkin();
-    return r.ad.y >= r.stats.y + r.stats.h &&
-      r.ad.y > r.reward.cy &&
-      r.ad.y + r.ad.h <= r.cta.y &&
+    return r.reward.box &&
+      r.ad.y >= r.stats.y + r.stats.h &&
+      Math.abs(r.ad.y - r.reward.box.y) < 0.5 &&
+      Math.abs(r.ad.h - r.reward.box.h) < 0.5 &&
+      r.ad.x >= r.reward.box.x + r.reward.box.w &&
+      r.ad.y + r.ad.h <= r.cta.y - 24 * L.s &&
       r.ad.x >= r.margin &&
       r.ad.x + r.ad.w <= L.w - r.margin + 0.5 &&
       d.reward.chest.x >= d.reward.x + d.reward.textW &&
@@ -4658,6 +4666,14 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
   }
   check('广告入口在 375×812 布局内不重叠', adLayoutOk(L375));
   check('广告入口在 320×568 布局内不重叠', adLayoutOk(L320));
+  check('广告入口在 320×568 有胶囊时仍不重叠', adLayoutOk(L320M));
+  check('结算广告按钮放大到 46px 高并高于主 CTA 至少 24px',
+    [L375, L320, L320M].every(function (L) {
+      var r = L.result(true);
+      return r.ad.h >= 46 * L.s - 0.5 &&
+        r.ad.w > r.reward.box.w &&
+        r.cta.y - (r.ad.y + r.ad.h) >= 24 * L.s;
+    }));
 
   clockAd.setSource(REAL_NOW);
   adLog.reset();
