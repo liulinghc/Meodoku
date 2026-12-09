@@ -4691,6 +4691,12 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
     app.renderer.ctx.texts.indexOf(copy.adHintGainTitle) >= 0 &&
     app.renderer.ctx.texts.indexOf(fmt(copy.adHintGainAmount, 1)) >= 0,
     'texts=' + app.renderer.ctx.texts.join('/'));
+  var hintElapsed0 = hintScene.elapsed;
+  var hintAdT0 = app.adGain.current.t;
+  frames(app, 30);
+  check('到账弹窗期间对局计时暂停，弹窗自身继续计时',
+    hintScene.elapsed === hintElapsed0 && app.adGain.current.t > hintAdT0,
+    'elapsed=' + hintScene.elapsed + '/' + hintElapsed0);
   tap(10, 10);
   frames(app, 1);
   check('提示券到账弹窗收下后关闭', !app.adGain.active());

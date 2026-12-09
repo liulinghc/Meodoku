@@ -49,6 +49,8 @@ SceneManager.prototype.replace = function (name, params) {
 };
 
 SceneManager.prototype.update = function (dt) {
+  // 到账弹窗是模态反馈：暂停下层场景更新，避免对局计时在弹窗期间继续走
+  if (this.app.adGain && this.app.adGain.active()) return;
   var top = this.top();
   if (top && top.update) top.update(dt);
 };
