@@ -28,8 +28,10 @@ var shareLog = {
   imageMenu: [],
   albumSaves: [],
   tempSizes: [],
+  tempTypes: [],
   menu: null
 };
+var shareImageLog = { loads: [], fail: false };
 var sharedCanvasStub = null; // 在 FakeCanvas 定义后创建
 var rankLog = {
   posts: [],
@@ -55,17 +57,18 @@ var gameClubLog = {
   failNext: false
 };
 
-function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; }
+function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; this.images = []; }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
   'arcTo', 'arc', 'rect', 'clip', 'fill', 'stroke', 'save', 'restore',
   'quadraticCurveTo', 'bezierCurveTo', 'translate', 'scale', 'rotate'].forEach(function (m) {
   FakeCtx.prototype[m] = function () { this.ops++; };
 });
-// 记录最近一帧实际绘制的文字与笔画，便于检查文案问题与 X 描边
+// 记录最近一帧实际绘制的文字、笔画与图片，便于检查文案/描边/二维码位置
 FakeCtx.prototype.clearRect = function () {
   this.ops++;
   this.texts.length = 0;
   this.strokes.length = 0;
+  this.images.length = 0;
 };
 FakeCtx.prototype.stroke = function () {
   this.ops++;
@@ -73,7 +76,10 @@ FakeCtx.prototype.stroke = function () {
 };
 FakeCtx.prototype.fillText = function (s) { this.ops++; this.texts.push(String(s)); };
 FakeCtx.prototype.measureText = function (s) { return { width: String(s).length * 8 }; };
-FakeCtx.prototype.drawImage = function () { this.ops++; };
+FakeCtx.prototype.drawImage = function (img, x, y, w, h) {
+  this.ops++;
+  this.images.push({ img: img, x: x, y: y, w: w, h: h });
+};
 function FakeGradient() {}
 FakeGradient.prototype.addColorStop = function () {};
 FakeCtx.prototype.createLinearGradient = function () { this.ops++; return new FakeGradient(); };
@@ -87,7 +93,9 @@ function FakeCanvas(w, h) {
 FakeCanvas.prototype.getContext = function () { return this._ctx; };
 FakeCanvas.prototype.toTempFilePath = function (opts) {
   shareLog.tempSizes.push([this.width, this.height]);
-  opts.success({ tempFilePath: '/tmp/share-' + (++tempSeq) + '.jpg' });
+  var type = (opts && opts.fileType) === 'png' ? 'png' : 'jpg';
+  shareLog.tempTypes.push(type);
+  opts.success({ tempFilePath: '/tmp/share-' + (++tempSeq) + '.' + type });
 };
 
 sharedCanvasStub = new FakeCanvas(1, 1);
@@ -211,7 +219,23 @@ global.wx = {
     };
   },
   createImage: function () {
-    return { src: '', onload: null, onerror: null };
+    var img = { onload: null, onerror: null, width: 258, height: 258, _src: '' };
+    Object.defineProperty(img, 'src', {
+      get: function () { return this._src; },
+      set: function (v) {
+        this._src = String(v || '');
+        shareImageLog.loads.push(this._src);
+        // 只模拟二维码本地图：其他图片（好友头像等）保持原来的不自动触发
+        if (/assets\/share\/.*\.png$/.test(this._src)) {
+          if (shareImageLog.fail || /missing\.png$/.test(this._src)) {
+            if (this.onerror) this.onerror({ errMsg: 'mock image fail' });
+          } else if (this.onload) {
+            this.onload();
+          }
+        }
+      }
+    });
+    return img;
   },
   showShareImageMenu: function (opts) {
     shareLog.imageMenu.push(opts.path);
@@ -2906,9 +2930,25 @@ app.save.data.unlocked = paidFrontier;
 console.log('[7e] 分享功能');
 var shareCardMod = require('../js/ui/share-card');
 var catsData = require('../js/data/cats');
+var shareCfg = require('../js/data/config');
 var shareCoins0 = app.progress.coins();
 var shareTickets0 = app.progress.tickets();
 var shareUnlocked0 = app.save.data.unlocked;
+
+// 官方固定小程序码作为包内资源，不联网；源图至少 256 像素，PNG 无损绘制
+var shareQrFile = path.join(__dirname, '..', shareCfg.SHARE_QR_PATH);
+var shareQrPng = fs.existsSync(shareQrFile) ? fs.readFileSync(shareQrFile) : null;
+var shareQrPngOk = !!shareQrPng &&
+  shareQrPng.slice(1, 4).toString() === 'PNG' &&
+  shareQrPng.readUInt32BE(16) >= 256 &&
+  shareQrPng.readUInt32BE(20) >= 256;
+check('分享海报内置官方二维码素材',
+  shareCfg.SHARE_QR_ENABLED === true &&
+  /^assets\/share\/[^/]+\.png$/.test(shareCfg.SHARE_QR_PATH) &&
+  shareQrPngOk &&
+  shareQrPng.length < 200 * 1024,
+  'path=' + shareCfg.SHARE_QR_PATH +
+  ' bytes=' + (shareQrPng ? shareQrPng.length : 0));
 
 // 隐私政策先行：必须说明分享只在主动操作时触发、只含游戏数据、相册只写不读
 var sharePrivacy = null;
@@ -2919,11 +2959,12 @@ for (var psi = 0; psi < copy.privacySections.length; psi++) {
   }
 }
 check('隐私政策新增主动分享条款',
-  /2026-12-08/.test(copy.privacyUpdated) &&
+  /2026-12-09/.test(copy.privacyUpdated) &&
   !!sharePrivacy &&
   /本机/.test(sharePrivacy.body) &&
   /昵称/.test(sharePrivacy.body) &&
-  /主动/.test(sharePrivacy.body),
+  /主动/.test(sharePrivacy.body) &&
+  /二维码/.test(sharePrivacy.body),
   'section=' + (sharePrivacy && sharePrivacy.title));
 check('隐私政策说明相册只写不读',
   copy.privacySections.some(function (sec) {
@@ -3047,10 +3088,16 @@ for (var shvi = 0; shvi < shVariants.length; shvi++) {
 }
 check('四类卡片与竖版海报均可本地绘制并导出',
   shVariantBad.length === 0, shVariantBad.slice(0, 3).join(','));
+check('二维码本地图片只加载一次并复用',
+  shareImageLog.loads.filter(function (src) {
+    return src === shareCfg.SHARE_QR_PATH;
+  }).length === 1,
+  'loads=' + JSON.stringify(shareImageLog.loads));
 
 // 好友转发：5:4（800×640）+ 微信转发参数（无成功回调）
 shareLog.direct.length = 0;
 shareLog.tempSizes.length = 0;
+shareLog.tempTypes.length = 0;
 var shFriendCard = null;
 var shFriendCode = 'pending';
 shFriendCard = shCaptureCanvas(function () {
@@ -3075,9 +3122,15 @@ check('5:4 卡片绘制品牌、通关与关卡数据',
   shFriendCard._ctx.texts.indexOf(copy.shareCleared) !== -1 &&
   shFriendCard._ctx.texts.indexOf(fmt(copy.shareLevelHead, 1)) !== -1 &&
   shFriendCard._ctx.texts.indexOf(fmt.duration(61000)) !== -1);
+check('5:4 好友卡不绘制二维码（卡片本身可点击）',
+  !!shFriendCard &&
+  shFriendCard._ctx.images.length === 0 &&
+  shFriendCard._ctx.texts.indexOf(copy.shareQrTitle) === -1 &&
+  shareLog.tempTypes[0] === 'jpg');
 
 // 海报：3:4（750×1000），优先系统图片分享弹窗
 shareLog.tempSizes.length = 0;
+shareLog.tempTypes.length = 0;
 shareLog.imageMenu.length = 0;
 var shPosterCard = null;
 var shPosterEvent = null;
@@ -3093,13 +3146,56 @@ check('海报生成 3:4 竖版（750×1000）并打开图片分享弹窗',
   shareLog.tempSizes.length === 1 &&
   shareLog.tempSizes[0][0] === 750 &&
   shareLog.tempSizes[0][1] === 1000 &&
+  shareLog.tempTypes[0] === 'png' &&
   shareLog.imageMenu.length === 1,
   'event=' + JSON.stringify(shPosterEvent) +
-  ' sizes=' + JSON.stringify(shareLog.tempSizes));
-check('竖版海报带底部搜索引导与隐私提示',
+  ' sizes=' + JSON.stringify(shareLog.tempSizes) +
+  ' types=' + JSON.stringify(shareLog.tempTypes));
+var shQrDraw = shPosterCard ? shPosterCard._ctx.images[0] : null;
+check('竖版海报底部绘制官方二维码与隐私提示',
   !!shPosterCard &&
-  shPosterCard._ctx.texts.indexOf(copy.shareFoot) !== -1 &&
-  shPosterCard._ctx.texts.indexOf(copy.shareFootSub) !== -1);
+  shPosterCard._ctx.images.length === 1 &&
+  !!shQrDraw &&
+  shQrDraw.w >= 78 && shQrDraw.h >= 78 &&
+  shQrDraw.x >= 20 && shQrDraw.y > 380 &&
+  shQrDraw.x + shQrDraw.w <= 375 - 20 &&
+  shQrDraw.y + shQrDraw.h <= 500 - 20 &&
+  shPosterCard._ctx.texts.indexOf(copy.shareQrTitle) !== -1 &&
+  shPosterCard._ctx.texts.indexOf(copy.shareFootSub) !== -1,
+  'draw=' + JSON.stringify(shQrDraw));
+
+// 包内二维码缺失时退回原页脚，不留空白码框，也不影响海报导出
+var shQrAssetPath = shareCfg.SHARE_QR_PATH;
+shareCfg.SHARE_QR_PATH = 'assets/share/missing.png';
+shareLog.tempSizes.length = 0;
+shareLog.tempTypes.length = 0;
+var shNoQrCard = null;
+var shNoQrPath = null;
+shNoQrCard = shCaptureCanvas(function () {
+  shareCardMod.generate(app, ctxLevel, 'poster', function (p) { shNoQrPath = p; });
+});
+shareCfg.SHARE_QR_PATH = shQrAssetPath;
+check('二维码缺图时海报回退原页脚且不留空白码框',
+  !!shNoQrPath &&
+  !!shNoQrCard &&
+  shNoQrCard._ctx.images.length === 0 &&
+  shNoQrCard._ctx.texts.indexOf(copy.shareFoot) !== -1 &&
+  shNoQrCard._ctx.texts.indexOf(copy.shareQrTitle) === -1 &&
+  shareLog.tempTypes[0] === 'jpg',
+  'path=' + shNoQrPath + ' types=' + JSON.stringify(shareLog.tempTypes));
+
+// 开关关闭时完全不加载二维码，海报保持无码版
+var shQrLoadsBefore = shareImageLog.loads.length;
+shareCfg.SHARE_QR_ENABLED = false;
+var shOffQrCard = shCaptureCanvas(function () {
+  shareCardMod.generate(app, ctxLevel, 'poster', function () {});
+});
+shareCfg.SHARE_QR_ENABLED = true;
+check('二维码开关关闭时不加载也不绘制',
+  !!shOffQrCard &&
+  shOffQrCard._ctx.images.length === 0 &&
+  shOffQrCard._ctx.texts.indexOf(copy.shareFoot) !== -1 &&
+  shareImageLog.loads.length === shQrLoadsBefore);
 
 // 无图片分享弹窗时，海报降级为保存相册
 var realShareImageMenu = wx.showShareImageMenu;
@@ -3117,7 +3213,7 @@ check('保存海报写入相册并回调 saved',
   shSaveEvent.code === null &&
   shSaveEvent.mode === 'saved' &&
   shareLog.albumSaves.length === 1 &&
-  /^\/tmp\/share-\d+\.jpg$/.test(shareLog.albumSaves[0]),
+  /^\/tmp\/share-\d+\.png$/.test(shareLog.albumSaves[0]),
   'event=' + JSON.stringify(shSaveEvent) +
   ' saves=' + JSON.stringify(shareLog.albumSaves));
 wx.showShareImageMenu = realShareImageMenu;
@@ -3422,7 +3518,7 @@ check('主域配置与开放数据域使用同一组托管 key',
   configUI.LEADERBOARD_KEY_DAILY === rankCore.DAILY_KEY &&
   configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY);
 check('好友排行配置与开放数据域声明',
-  configUI.VERSION === '0.9.2' &&
+  configUI.VERSION === '0.9.3' &&
   configUI.STAGE === 'S8' &&
   configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
   configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&

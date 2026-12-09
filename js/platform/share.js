@@ -7,7 +7,9 @@
  * - wx.onShareAppMessage：右上角菜单转发，回调同步返回 title/imageUrl/query。
  * - wx.onShareTimeline / wx.showShareMenu({ menus })：朋友圈分享，Beta，
  *   当前仅 Android 支持，必须按 API 存在性降级。
- * - Canvas.toTempFilePath：把离屏画布保存成本地临时图片，供转发使用。
+ * - Canvas.toTempFilePath：把离屏画布保存成本地临时图片，供转发使用；
+ *   带二维码的海报走 PNG，普通卡片走 JPG。
+ * - wx.createImage：加载包内固定二维码，不发起网络请求。
  * - wx.showShareImageMenu：打开系统图片分享弹窗（可分享/保存/下载）。
  * - wx.saveImageToPhotosAlbum：保存海报到相册，失败时不弹系统错误。
  *
@@ -46,34 +48,100 @@ function createCanvas() {
   }
 }
 
-/** 画布 → 本地临时文件；失败回调 null，由上层降级为纯文字分享 */
-function canvasToTempFilePath(canvas, cb) {
+/**
+ * 画布 → 本地临时文件；失败回调 null，由上层降级为纯文字分享。
+ * 默认 JPG 0.92；带二维码的海报传 { fileType: 'png' }，避免高频图形被压缩。
+ */
+function canvasToTempFilePath(canvas, options, cb) {
+  if (typeof options === 'function') {
+    cb = options;
+    options = null;
+  }
   cb = cb || function () {};
+  options = options || {};
   if (!canvas || typeof canvas.toTempFilePath !== 'function') {
     cb(null);
     return;
   }
   var w = Math.max(1, Math.round(canvas.width || 1));
   var h = Math.max(1, Math.round(canvas.height || 1));
+  var fileType = options.fileType === 'png' ? 'png' : 'jpg';
+  var payload = {
+    x: 0,
+    y: 0,
+    width: w,
+    height: h,
+    destWidth: w,
+    destHeight: h,
+    fileType: fileType,
+    success: function (res) { cb(res && res.tempFilePath ? res.tempFilePath : null); },
+    fail: function (err) {
+      logger.warn('分享图导出失败: ' + ((err && err.errMsg) || 'unknown'));
+      cb(null);
+    }
+  };
+  if (fileType === 'jpg') {
+    payload.quality = typeof options.quality === 'number' ? options.quality : 0.92;
+  }
   try {
-    canvas.toTempFilePath({
-      x: 0,
-      y: 0,
-      width: w,
-      height: h,
-      destWidth: w,
-      destHeight: h,
-      fileType: 'jpg',
-      quality: 0.92,
-      success: function (res) { cb(res && res.tempFilePath ? res.tempFilePath : null); },
-      fail: function (err) {
-        logger.warn('分享图导出失败: ' + ((err && err.errMsg) || 'unknown'));
-        cb(null);
-      }
-    });
+    canvas.toTempFilePath(payload);
   } catch (e) {
     logger.warn('分享图导出异常: ' + e.message);
     cb(null);
+  }
+}
+
+var imageCache = {};
+
+/**
+ * 读取包内本地图片（二维码等），成功后缓存 Image 对象。
+ * 只在平台层调用 wx.createImage；失败回调 null，由绘制层回退。
+ */
+function loadImage(src, cb) {
+  cb = cb || function () {};
+  if (!src) {
+    cb(null);
+    return;
+  }
+  var item = imageCache[src];
+  if (item) {
+    if (item.loading) item.cbs.push(cb);
+    else cb(item.img || null);
+    return;
+  }
+  if (!api('createImage')) {
+    cb(null);
+    return;
+  }
+  item = { img: null, loading: true, cbs: [cb] };
+  imageCache[src] = item;
+
+  function finish(img) {
+    if (!item.loading) return;
+    item.loading = false;
+    item.img = img || null;
+    var list = item.cbs;
+    item.cbs = [];
+    for (var i = 0; i < list.length; i++) {
+      try {
+        list[i](item.img);
+      } catch (e) {
+        logger.warn('分享图片回调异常: ' + e.message);
+      }
+    }
+  }
+
+  try {
+    var img = wx.createImage();
+    img.onload = function () { finish(img); };
+    img.onerror = function () {
+      logger.warn('分享图片加载失败: ' + src);
+      finish(null);
+    };
+    img.src = src;
+  } catch (e) {
+    logger.warn('分享图片加载异常: ' + e.message);
+    finish(null);
   }
 }
 
@@ -215,6 +283,7 @@ module.exports = {
   posterMenuAvailable: posterMenuAvailable,
   albumSaveAvailable: albumSaveAvailable,
   createCanvas: createCanvas,
+  loadImage: loadImage,
   canvasToTempFilePath: canvasToTempFilePath,
   shareAppMessage: shareAppMessage,
   bindMenu: bindMenu,

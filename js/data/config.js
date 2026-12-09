@@ -4,7 +4,7 @@
  */
 module.exports = {
   APP_NAME: '喵喵迷阵',
-  VERSION: '0.9.2',
+  VERSION: '0.9.3',
   STAGE: 'S8',
 
   SAVE_KEY: 'md:save:v1',
@@ -25,6 +25,10 @@ module.exports = {
   HINT_COIN_COST: 45,
   // S7 第二提示：排除固定从金币扣除，不使用提示券
   EXCLUDE_COIN_COST: 15,
+
+  // S7 分享海报：包内固定小程序码，只作入口，不联网、不记录邀请关系
+  SHARE_QR_ENABLED: true,
+  SHARE_QR_PATH: 'assets/share/entry-code.png',
 
   // S5.1 新手保护（只作用于主线前若干关）
   FREE_HINT_LEVELS: 10,     // 前 10 关提示免费

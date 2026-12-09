@@ -12,12 +12,24 @@
 var Renderer = require('./renderer');
 var draw = require('./draw');
 var copy = require('../data/copy');
+var config = require('../data/config');
 var format = require('../core/format');
 var platform = require('../platform/share');
 
 var RATIO = {
   friend: { w: 400, h: 320, dpr: 2 },
   poster: { w: 375, h: 500, dpr: 2 }
+};
+
+// 竖版海报底部二维码区：逻辑像素；图片本身带白边，外加白色圆角底
+var POSTER_QR = {
+  footerOffset: 102,
+  tile: 88,
+  image: 80,
+  inset: 4,
+  gap: 14,
+  titleY: 26,
+  subY: 45
 };
 
 var TYPE = {
@@ -119,6 +131,32 @@ function drawHeader(r, th, card, accent, pad) {
     draw.alpha(th.color.border, 0.85), 1);
 }
 
+/** 竖版海报底部：左二维码、右侧说明；二维码始终放在白底内，不倾斜、不裁切 */
+function drawQrFooter(r, th, card, pad, qrImg) {
+  var lineY = card.y + card.h - POSTER_QR.footerOffset;
+  r.line(card.x + pad, lineY, card.x + card.w - pad, lineY,
+    draw.alpha(th.color.border, 0.85), 1);
+
+  var tileX = card.x + pad;
+  var tileY = lineY + 8;
+  r.roundRect(tileX, tileY, POSTER_QR.tile, POSTER_QR.tile, 12, th.color.card);
+  r.strokeRoundRect(tileX, tileY, POSTER_QR.tile, POSTER_QR.tile, 12,
+    draw.alpha(th.color.border, 0.9), 1);
+
+  r.ctx.drawImage(qrImg,
+    tileX + POSTER_QR.inset, tileY + POSTER_QR.inset,
+    POSTER_QR.image, POSTER_QR.image);
+
+  var tx = tileX + POSTER_QR.tile + POSTER_QR.gap;
+  var maxW = card.x + card.w - pad - tx;
+  r.text(copy.shareQrTitle, tx, tileY + POSTER_QR.titleY, {
+    size: TYPE.foot + 1, weight: '700', color: th.color.text, maxWidth: maxW
+  });
+  r.text(copy.shareFootSub, tx, tileY + POSTER_QR.subY, {
+    size: TYPE.footSub, color: th.color.textSoft, maxWidth: maxW
+  });
+}
+
 function drawFooter(r, th, card, pad, centered) {
   var lineY = card.y + card.h - (centered ? 62 : 40);
   var y = lineY + (centered ? 18 : 14);
@@ -184,7 +222,7 @@ function drawStatsFriend(r, th, x, labelY, valueY, data) {
 
 function drawStatsPoster(r, th, card, data, pad) {
   var x = card.x + 18;
-  var y = card.y + card.h - 168;
+  var y = card.y + card.h - 188;
   var w = card.w - 36;
   var h = 76;
   r.roundRect(x, y, w, h, 16, th.color.surfaceWarm);
@@ -475,7 +513,7 @@ function drawAlbumPoster(r, th, card, data, accent) {
   var collection = data.collection || {};
   if (collection.unlocked != null) {
     r.text(format(copy.shareCollected, collection.unlocked, collection.total || 0),
-      cx, card.y + 366, {
+      cx, card.y + 358, {
         size: TYPE.albumTitle + 1, weight: '700', color: th.color.success, align: 'center'
       });
   }
@@ -501,7 +539,7 @@ function drawFriend(r, th, context) {
   drawFooter(r, th, card, pad, false);
 }
 
-function drawPoster(r, th, context) {
+function drawPoster(r, th, context, qrImg) {
   var data = context.data || {};
   var accent = accentOf(th, context.kind, data);
   var w = r.w;
@@ -518,7 +556,8 @@ function drawPoster(r, th, context) {
   else if (context.kind === 'chapter') drawChapterPoster(r, th, card, data, accent);
   else drawLevelPoster(r, th, card, data, accent);
 
-  drawFooter(r, th, card, pad, true);
+  if (qrImg) drawQrFooter(r, th, card, pad, qrImg);
+  else drawFooter(r, th, card, pad, true);
 }
 
 /**
@@ -546,15 +585,25 @@ function generate(app, context, type, cb) {
     };
   }
 
-  try {
-    var ctx = canvas.getContext('2d');
-    var r = new Renderer(canvas, ctx, rs.w, rs.h, rs.dpr);
-    r.begin();
-    if (type === 'poster') drawPoster(r, app.theme, context);
-    else drawFriend(r, app.theme, context);
-    platform.canvasToTempFilePath(canvas, cb);
-  } catch (e) {
-    cb(null);
+  function paint(qrImg) {
+    try {
+      var ctx = canvas.getContext('2d');
+      var r = new Renderer(canvas, ctx, rs.w, rs.h, rs.dpr);
+      r.begin();
+      if (type === 'poster') drawPoster(r, app.theme, context, qrImg);
+      else drawFriend(r, app.theme, context);
+      // 带二维码的海报用 PNG，避免 JPG 压缩糊掉模块；无码时仍走原 JPG
+      platform.canvasToTempFilePath(canvas,
+        type === 'poster' && qrImg ? { fileType: 'png' } : null, cb);
+    } catch (e) {
+      cb(null);
+    }
+  }
+
+  if (type === 'poster' && config.SHARE_QR_ENABLED) {
+    platform.loadImage(config.SHARE_QR_PATH, paint);
+  } else {
+    paint(null);
   }
 }
 
