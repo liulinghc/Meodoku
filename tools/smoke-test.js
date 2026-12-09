@@ -430,22 +430,25 @@ console.log('[1] 关卡包');
 var gen = require('./lib/generate');
 var diff = require('../js/domain/difficulty');
 var pack = require('../levels/pack-001');
+var pack2 = require('../levels/pack-002');
+var allPacks = pack.levels.concat(pack2.levels);
 var levelsIndex = require('../levels/index');
+var levelsSvcEarly = require('../js/services/levels');
 
-check('关卡总数 300（15 章）', pack.levels.length === 300 && levelsIndex.total() === 300,
-  '实际 ' + pack.levels.length);
-check('章节数为 15', require('../js/services/levels').chapterCount() === 15,
-  'chapterCount=' + require('../js/services/levels').chapterCount());
-check('末章区间 281–300', (function () {
-  var r = require('../js/services/levels').chapterRange(15);
-  return r.start === 281 && r.end === 300;
+check('关卡总数 600（30 章）', allPacks.length === 600 && levelsIndex.total() === 600,
+  '实际 ' + allPacks.length);
+check('章节数为 30', levelsSvcEarly.chapterCount() === 30,
+  'chapterCount=' + levelsSvcEarly.chapterCount());
+check('末章区间 581–600', (function () {
+  var r = levelsSvcEarly.chapterRange(30);
+  return r.start === 581 && r.end === 600;
 })());
 
 var bad = [];
 var signatures = {};
 var duplicateCount = 0;
-for (var i = 0; i < pack.levels.length; i++) {
-  var lv = pack.levels[i];
+for (var i = 0; i < allPacks.length; i++) {
+  var lv = allPacks[i];
   var region = gen.decodeRegionString(lv.r, lv.n);
   var v = gen.validateLevel(lv);
   var connected = gen.regionsConnected(lv.n, region);
@@ -459,35 +462,54 @@ for (var i = 0; i < pack.levels.length; i++) {
   }
 }
 check('全部唯一解 / 合法 / 区域连通', bad.length === 0, bad.slice(0, 3).join('; '));
-check('300 关布局无重复（含对称/重编号）', duplicateCount === 0, '重复 ' + duplicateCount);
-check('索引从 1 开始且连续', levelsIndex.get(1) === pack.levels[0] && levelsIndex.get(300) === pack.levels[299],
-  'get(300)=' + (levelsIndex.get(300) && levelsIndex.get(300).id));
-check('越界返回 null', levelsIndex.get(0) === null && levelsIndex.get(301) === null);
-check('稳定 ID 可跨重排查询', levelsIndex.indexOfId('E001') === 1 &&
-  levelsIndex.indexOfId('L031') > 0 && levelsIndex.indexOfId('L001') === 0 &&
-  levelsIndex.indexOfId('L999') === 0,
-  'L031→' + levelsIndex.indexOfId('L031') + ' L001→' + levelsIndex.indexOfId('L001'));
+check('600 关布局无重复（含对称/重编号）', duplicateCount === 0, '重复 ' + duplicateCount);
+check('索引从 1 开始且连续', levelsIndex.get(1) === allPacks[0] &&
+  levelsIndex.get(300) === allPacks[299] && levelsIndex.get(600) === allPacks[599],
+  'get(600)=' + (levelsIndex.get(600) && levelsIndex.get(600).id));
+check('越界返回 null', levelsIndex.get(0) === null && levelsIndex.get(601) === null);
+check('稳定 ID 可跨包查询', levelsIndex.indexOfId('E001') === 1 &&
+  levelsIndex.indexOfId('M031') === 31 && levelsIndex.indexOfId('M600') === 600 &&
+  levelsIndex.indexOfId('L031') === 0 && levelsIndex.indexOfId('L999') === 0,
+  'M031→' + levelsIndex.indexOfId('M031') + ' M600→' + levelsIndex.indexOfId('M600'));
 check('尺寸覆盖 4/5/6/7/8/9', (function () {
   var set = {};
-  for (var k = 0; k < pack.levels.length; k++) set[pack.levels[k].n] = true;
+  for (var k = 0; k < allPacks.length; k++) set[allPacks[k].n] = true;
   return set[4] && set[5] && set[6] && set[7] && set[8] && set[9];
+})());
+check('尺寸分布 10/10/130/230/130/90', (function () {
+  var c = {};
+  for (var k = 0; k < allPacks.length; k++) c[allPacks[k].n] = (c[allPacks[k].n] || 0) + 1;
+  return c[4] === 10 && c[5] === 10 && c[6] === 130 &&
+    c[7] === 230 && c[8] === 130 && c[9] === 90;
 })());
 check('首关为 4×4 教学关', levelsIndex.get(1).n === 4, 'n=' + levelsIndex.get(1).n);
 check('前 10 关均为 4×4 / T1 / 零分支', (function () {
   for (var k = 0; k < 10; k++) {
-    var l = pack.levels[k];
+    var l = allPacks[k];
     if (l.n !== 4 || l.t !== 1 || l.b !== 0) return false;
   }
   return true;
-})(), pack.levels.slice(0, 10).map(function (l) {
+})(), allPacks.slice(0, 10).map(function (l) {
   return l.n + '/' + l.t + '/' + l.d + '/' + l.b;
 }).join(' '));
-check('前 30 关稳定 ID 为 E001–E030', (function () {
-  for (var k = 0; k < 30; k++) {
-    if (!pack.levels[k] || pack.levels[k].id !== 'E' + String(k + 1).padStart(3, '0')) return false;
+check('第 11–20 关为 5×5 教学段', (function () {
+  for (var k = 10; k < 20; k++) {
+    if (allPacks[k].n !== 5 || allPacks[k].t !== 1 || allPacks[k].b !== 0) return false;
   }
   return true;
-})(), pack.levels[0].id + '…' + pack.levels[29].id);
+})());
+check('第 21–30 关为 6×6 教学段且零分支', (function () {
+  for (var k = 20; k < 30; k++) {
+    if (allPacks[k].n !== 6 || allPacks[k].t !== 2 || allPacks[k].b !== 0) return false;
+  }
+  return true;
+})());
+check('前 30 关稳定 ID 为 E001–E030', (function () {
+  for (var k = 0; k < 30; k++) {
+    if (!allPacks[k] || allPacks[k].id !== 'E' + String(k + 1).padStart(3, '0')) return false;
+  }
+  return true;
+})(), allPacks[0].id + '…' + allPacks[29].id);
 check('L1–3 预放 3/2/1 只答案猫', (function () {
   for (var k = 0; k < 3; k++) {
     var l = levelsIndex.get(k + 1);
@@ -504,21 +526,34 @@ check('L4 高亮真实突破口，L5 起不再高亮', (function () {
   return l4.focus >= 0 && l4.givens.length === 0 &&
     levelsIndex.get(5).focus === -1;
 })());
-check('前 30 关难度分不倒挂且全部零分支', (function () {
-  var last = -1;
+check('第 2 章教学段预放 3/2/1/1/1/1 且 L21 有高亮', (function () {
+  var expected = [3, 2, 1, 1, 1, 1, 0, 0, 0, 0];
+  for (var k = 0; k < 10; k++) {
+    var l = levelsIndex.get(21 + k);
+    if (l.givens.length !== expected[k]) return false;
+    for (var g = 0; g < l.givens.length; g++) {
+      var idx = l.givens[g];
+      if (l.solution[Math.floor(idx / l.n)] !== idx % l.n) return false;
+    }
+  }
+  return levelsIndex.get(21).focus >= 0 && levelsIndex.get(22).focus === -1;
+})());
+check('前 30 关全部零分支', (function () {
   for (var k = 0; k < 30; k++) {
-    var l = pack.levels[k];
-    if (l.d < last || l.b !== 0 || l.t !== 1) return false;
-    last = l.d;
+    if (allPacks[k].b !== 0) return false;
   }
   return true;
-})(), pack.levels.slice(0, 30).map(function (l) { return l.d; }).join(','));
-check('第 11 关起进入 5×5', levelsIndex.get(11).n === 5,
-  'n=' + levelsIndex.get(11).n);
-check('档位分布 30/97/131/24/18', (function () {
+})(), allPacks.slice(0, 30).map(function (l) { return l.n + ':' + l.d; }).join(','));
+check('第 2 章（21–40）全部 6×6', (function () {
+  for (var k = 20; k < 40; k++) {
+    if (allPacks[k].n !== 6) return false;
+  }
+  return true;
+})());
+check('档位分布 20/106/241/143/90', (function () {
   var c = {};
-  for (var k = 0; k < pack.levels.length; k++) c[pack.levels[k].t] = (c[pack.levels[k].t] || 0) + 1;
-  return c[1] === 30 && c[2] === 97 && c[3] === 131 && c[4] === 24 && c[5] === 18;
+  for (var k = 0; k < allPacks.length; k++) c[allPacks[k].t] = (c[allPacks[k].t] || 0) + 1;
+  return c[1] === 20 && c[2] === 106 && c[3] === 241 && c[4] === 143 && c[5] === 90;
 })());
 check('紧凑关卡已解码为 regions/solution', (function () {
   var a = levelsIndex.get(1);
@@ -528,8 +563,8 @@ check('紧凑关卡已解码为 regions/solution', (function () {
 })());
 check('每关档位与难度分由同一判据产生', (function () {
   var badTier = 0;
-  for (var k = 0; k < pack.levels.length; k++) {
-    var l = pack.levels[k];
+  for (var k = 0; k < allPacks.length; k++) {
+    var l = allPacks[k];
     var dec = levelsIndex.get(k + 1);
     var a = diff.analyzeDifficulty(l.n, gen.decodeRegionString(l.r, l.n), dec.givens);
     if (!a || a.tier !== l.t || a.score !== l.d || a.branchCount !== l.b) badTier++;
@@ -588,7 +623,7 @@ check('全部关卡相邻区域色差 ≥ 30（含皮肤）', (function () {
   var ok = true;
   for (var s = 0; s < themeData.skins.length; s++) {
     var pal = themeData.skins[s].colors;
-    for (var k = 0; k < pack.levels.length; k++) {
+    for (var k = 0; k < allPacks.length; k++) {
       var lv = levelsIndex.get(k + 1);
       var de = minAdjacentDeltaE(regionGridOf(lv), lv.n, pal);
       if (de < colorWorst.de) colorWorst = { de: de, at: themeData.skins[s].id + '@' + lv.id };
@@ -616,8 +651,8 @@ if (dynamic) {
 // 生成器答案 × 运行时规则交叉验证（运行时判胜不读答案）
 var rulesMod = require('../js/domain/rules');
 var runtimeBad = [];
-for (var ri = 0; ri < pack.levels.length; ri++) {
-  var rlv = pack.levels[ri];
+for (var ri = 0; ri < allPacks.length; ri++) {
+  var rlv = allPacks[ri];
   var rgrid = gen.decodeRegionString(rlv.r, rlv.n);
   var rcats = [];
   for (var rr = 0; rr < rlv.n; rr++) {
@@ -1722,62 +1757,50 @@ var dropped = Save.normalize({
   stats: { catsPlaced: 10 }
 });
 check('旧档 schema1 迁移到 schema4', dropped.schema === 4 && dropped.coins === 77);
-check('旧档前 30 关不误挂到新题面', Object.keys(dropped.completed).length === 0 &&
-  dropped.unlocked === 31 && dropped.lastLevel === 1,
+check('旧档主线按新内容重置', Object.keys(dropped.completed).length === 0 &&
+  dropped.unlocked === 1 && dropped.lastLevel === 1 && dropped.resume.index === 0,
   'completed=' + Object.keys(dropped.completed).length +
   ' unlocked=' + dropped.unlocked + ' last=' + dropped.lastLevel);
+check('旧档侧线资源与统计保留', dropped.tickets === 2 && dropped.stats.catsPlaced === 10,
+  'tickets=' + dropped.tickets + ' cats=' + dropped.stats.catsPlaced);
 
-// 保留内容的旧关（L031 起）仍按稳定 ID 映射
-var m1 = levelsIndex.indexOfId('L031');
-var m2 = levelsIndex.indexOfId('L032');
-var m3 = levelsIndex.indexOfId('L033');
-var migrated = Save.normalize({
-  schema: 1,
-  coins: 77,
-  unlocked: 34,
-  lastLevel: 33,
-  completed: {
-    '31': { at: 1, tries: 1, paws: 2, bestTimeMs: 1000 },
-    '32': { at: 2, tries: 1, paws: 3, bestTimeMs: 900 },
-    '33': { at: 3, tries: 1, paws: 1, bestTimeMs: 800 }
-  }
-});
-check('旧档完成记录按关卡 ID 重映射', !!migrated.completed[m1] && !!migrated.completed[m2] &&
-  !!migrated.completed[m3] && migrated.completed[m2].paws === 3,
-  'mapped=' + m1 + ',' + m2 + ',' + m3);
-check('旧档解锁前沿按 ID 映射', migrated.unlocked === m3 + 1, 'unlocked=' + migrated.unlocked);
-check('旧档 lastLevel 按 ID 映射', migrated.lastLevel === m3, 'last=' + migrated.lastLevel);
-
+// 旧 300 关全通档：不得把旧前沿/通关记录挂到新 600 关题面
 var fullLegacy = Save.normalize({
   schema: 1,
-  unlocked: 201,
-  lastLevel: 200,
+  coins: 88,
+  unlocked: 301,
+  lastLevel: 300,
   completed: { '200': { at: 1, tries: 1, paws: 3, bestTimeMs: 5000 } }
 });
-check('旧档全通后解锁到 L200 的新位置之后',
-  fullLegacy.unlocked === levelsIndex.indexOfId('L200') + 1,
-  'unlocked=' + fullLegacy.unlocked + ' L200@' + levelsIndex.indexOfId('L200'));
+check('旧 300 关全通档不越界到新内容', fullLegacy.unlocked === 1 &&
+  Object.keys(fullLegacy.completed).length === 0 && fullLegacy.coins === 88,
+  'unlocked=' + fullLegacy.unlocked + ' completed=' + Object.keys(fullLegacy.completed).length);
 
-// schema 2/3 的续玩下标是旧播放序号：31 → legacy-order[30] → 新序号
-var legacyOrder = require('../levels/legacy-order');
-var oldResumeIndex = 31;
-var legacyId = legacyOrder[oldResumeIndex - 1];
-var lvResumeIndex = levelsIndex.indexOfId(legacyId);
+// 当前内容版本的续玩数据：合法盘面保留，损坏盘面丢弃
+var CURRENT_CONTENT = Save.defaults().contentVersion;
+var lvResumeIndex = 41;
 var lvResume = levelsIndex.get(lvResumeIndex);
 var cleanCells = [];
 for (var ci = 0; ci < lvResume.n * lvResume.n; ci++) cleanCells.push(ci % 3);
 var resumedData = Save.normalize({
-  schema: 2,
-  resume: { index: oldResumeIndex, n: lvResume.n, cells: cleanCells,
+  schema: 4,
+  contentVersion: CURRENT_CONTENT,
+  unlocked: 41,
+  lastLevel: 41,
+  completed: { '41': { at: 1, tries: 1, paws: 2, bestTimeMs: 1000 } },
+  resume: { index: lvResumeIndex, n: lvResume.n, cells: cleanCells,
     timeMs: 1234, moves: 5, mistakes: 1, hintsUsed: 0 }
 });
-check('合法续玩数据可通过存档校验', resumedData.resume.index === lvResumeIndex &&
+check('当前版本合法续玩数据可通过存档校验', resumedData.resume.index === lvResumeIndex &&
   resumedData.resume.cells.length === lvResume.n * lvResume.n && resumedData.resume.timeMs === 1234 &&
-  resumedData.resume.moves === 5,
-  'legacy=' + legacyId + ' new=' + lvResumeIndex);
+  resumedData.resume.moves === 5 && !!resumedData.completed['41'],
+  'new=' + lvResumeIndex);
 var badResumeData = Save.normalize({
-  schema: 2,
-  resume: { index: oldResumeIndex, n: lvResume.n, cells: [9, 9],
+  schema: 4,
+  contentVersion: CURRENT_CONTENT,
+  unlocked: 41,
+  lastLevel: 41,
+  resume: { index: lvResumeIndex, n: lvResume.n, cells: [9, 9],
     timeMs: 1, moves: 1, mistakes: 0, hintsUsed: 0 }
 });
 check('非法续玩数据被丢弃', badResumeData.resume.index === 0 && badResumeData.resume.cells.length === 0);
@@ -2162,6 +2185,173 @@ console.log('[6b] S5 服务层（每日 / 签到 / 图鉴 / 成就 / 商店）')
   }
 })();
 
+/* ---------------- 6b2. 章节解锁与无尽模式服务 ---------------- */
+
+console.log('[6b2] 章节解锁与无尽模式服务');
+(function () {
+  var clock = require('../js/core/clock');
+  var config = require('../js/data/config');
+  var ProgressSvc = require('../js/services/progress');
+  var EndlessSvc = require('../js/services/endless');
+  var REAL_NOW = function () { return Date.now(); };
+
+  function makeServices() {
+    var save = {
+      data: Save.defaults(),
+      dirty: false,
+      touch: function () { this.dirty = true; }
+    };
+    var progress = new ProgressSvc(save);
+    var endless = new EndlessSvc(progress);
+    return { save: save, progress: progress, endless: endless };
+  }
+
+  // 章节制解锁：1–40 顺序，之后整章开放、20/20 才推进
+  var cu = makeServices();
+  check('新档只解锁第 1 关',
+    cu.progress.isUnlocked(1) && !cu.progress.isUnlocked(2));
+  for (var ci = 1; ci <= 39; ci++) {
+    cu.progress.completeLevel(ci, { timeMs: 1000, paws: 1 });
+  }
+  check('第 1 章 20/20 后第 2 章开放且未越过第 3 章',
+    cu.progress.chapterCompleted(1) &&
+    cu.save.data.unlocked === 40 &&
+    cu.progress.isUnlocked(21) && !cu.progress.isUnlocked(41) &&
+    !cu.progress.chapterCompleted(2),
+    'unlocked=' + cu.save.data.unlocked);
+  cu.progress.completeLevel(40, { timeMs: 1000, paws: 1 });
+  check('第 2 章 20/20 后整章开放第 3 章',
+    cu.progress.chapterCompleted(2) &&
+    cu.save.data.unlocked === 60 &&
+    cu.progress.isUnlocked(41) && cu.progress.isUnlocked(60) &&
+    !cu.progress.isUnlocked(61),
+    'unlocked=' + cu.save.data.unlocked);
+  check('第 2 章完成满足无尽解锁条件', cu.endless.unlocked() === true);
+
+  var c3 = makeServices();
+  c3.save.data.unlocked = 60;
+  for (var c3i = 41; c3i <= 59; c3i++) {
+    c3.progress.completeLevel(c3i, { timeMs: 1000, paws: 1 });
+  }
+  check('第 3 章未满 20 关不推进前沿', c3.save.data.unlocked === 60);
+  check('本章未完成时下一关落在本章缺口',
+    c3.progress.nextPlayable(50) === 60);
+  c3.progress.completeLevel(60, { timeMs: 1000, paws: 1 });
+  check('第 3 章 20/20 后推进到第 4 章末尾', c3.save.data.unlocked === 80);
+  check('章节完成后下一关指向下一章起点',
+    c3.progress.nextPlayable(60) === 61);
+
+  var e0 = makeServices();
+  check('未完成第 2 章时无尽模式锁定', e0.endless.unlocked() === false);
+  for (var ei = 41; ei <= 80; ei++) {
+    e0.save.data.completed[ei] = { at: 0, tries: 1, paws: 1, bestTimeMs: 0 };
+  }
+  check('累计 40 关通关也可解锁无尽', e0.endless.unlocked() === true);
+
+  // 模式与节奏
+  var em = makeServices().endless;
+  check('无尽默认限时模式且只接受两种模式',
+    em.mode() === 'timed' &&
+    em.setMode('casual') === 'casual' &&
+    em.mode() === 'casual' &&
+    em.setMode('fast') === 'casual');
+  check('各尺寸限时 90/120/150/180 秒',
+    em.secondsFor(6) === 90 && em.secondsFor(7) === 120 &&
+    em.secondsFor(8) === 150 && em.secondsFor(9) === 180);
+  check('层数分段 8/20/35 切换尺寸',
+    em.sizeForFloor(0) === 6 && em.sizeForFloor(7) === 6 &&
+    em.sizeForFloor(8) === 7 && em.sizeForFloor(19) === 7 &&
+    em.sizeForFloor(20) === 8 && em.sizeForFloor(34) === 8 &&
+    em.sizeForFloor(35) === 9 && em.sizeForFloor(99) === 9);
+
+  // 同一日期全设备同题序、同尺寸当天不重复、只用第 41 关后的题目
+  try {
+    clock.setSource(function () {
+      return new Date(2026, 11, 9, 10, 0, 0, 0).getTime();
+    });
+    var ea = makeServices().endless;
+    var eb = makeServices().endless;
+    var sameOrder = true;
+    var sizeOk = true;
+    var unique6 = {};
+    var unique7 = {};
+    var unique8 = {};
+    var unique9 = {};
+    for (var fi = 0; fi < 42; fi++) {
+      var la = ea.levelAt(fi);
+      var lb = eb.levelAt(fi);
+      var want = fi < 8 ? 6 : fi < 20 ? 7 : fi < 35 ? 8 : 9;
+      if (!la || !lb || la.id !== lb.id) sameOrder = false;
+      if (!la || la.n !== want || la.index <= config.ENDLESS_UNLOCK_CLEARS) sizeOk = false;
+      if (la) {
+        var bucket = la.n === 6 ? unique6 : la.n === 7 ? unique7 :
+          la.n === 8 ? unique8 : unique9;
+        if (bucket[la.id]) sizeOk = false;
+        bucket[la.id] = true;
+      }
+    }
+    check('同一天所有设备生成同一无尽题序', sameOrder);
+    check('无尽题序按 6→7→8→9 分档且当天不重复、不取前 40 关',
+      sizeOk);
+    check('无尽题库覆盖第 41–600 关', ea.poolSize() === 560,
+      'pool=' + ea.poolSize());
+  } finally {
+    clock.setSource(REAL_NOW);
+  }
+
+  // 本机最佳 / 今日最佳
+  var er = makeServices();
+  var end = er.endless;
+  var r1 = end.recordRun('timed', 5, 100000);
+  check('记录层数与用时并同时更新最佳/今日',
+    r1.newBest && r1.newToday &&
+    end.best('timed').floors === 5 &&
+    end.today('timed').floors === 5);
+  var r2 = end.recordRun('timed', 4, 50000);
+  check('更少层数不覆盖最佳',
+    !r2.newBest && !r2.newToday &&
+    end.best('timed').floors === 5);
+  var r3 = end.recordRun('timed', 5, 90000);
+  check('同层数更快刷新成绩',
+    r3.newBest && r3.newToday &&
+    end.best('timed').timeMs === 90000);
+  var r4 = end.recordRun('timed', 6, 120000);
+  check('更多层数刷新本机最佳', r4.newBest &&
+    end.best('timed').floors === 6);
+  end.recordRun('casual', 2, 30000);
+  check('限时与悠闲成绩互相隔离',
+    end.best('timed').floors === 6 &&
+    end.best('casual').floors === 2);
+
+  try {
+    clock.setSource(function () {
+      return new Date(2026, 11, 9, 10, 0, 0, 0).getTime();
+    });
+    var ed = makeServices().endless;
+    ed.recordRun('timed', 3, 30000);
+    clock.setSource(function () {
+      return new Date(2026, 11, 10, 10, 0, 0, 0).getTime();
+    });
+    check('跨零点今日成绩清空、本机最佳保留',
+      ed.today('timed').floors === 0 &&
+      ed.best('timed').floors === 3 &&
+      ed.todayValue('timed') === null);
+  } finally {
+    clock.setSource(REAL_NOW);
+  }
+
+  // 逐层金币与每日封顶
+  var eco = makeServices();
+  var coinBefore = eco.progress.coins();
+  var gained = 0;
+  for (var gi = 0; gi < 25; gi++) gained += eco.endless.awardFloor();
+  check('每层 6 金币、每日封顶 120',
+    gained === 120 &&
+    eco.progress.coins() - coinBefore === 120 &&
+    eco.endless.awardFloor() === 0,
+    'gained=' + gained + ' coins=' + (eco.progress.coins() - coinBefore));
+})();
+
 /* ---------------- 6c. S5 存档 ---------------- */
 
 console.log('[6c] S5 存档迁移与清洗');
@@ -2298,10 +2488,10 @@ tap(map3.prevC.cx, map3.prevC.cy);
 map3.render(app.renderer);
 check('地图可切回第 1 章', map3.chapter === 1 && map3._computeNodes()[0].index === 1);
 
-map3.chapter = 15;
+map3.chapter = 30;
 map3.render(app.renderer);
-check('第 15 章节点 281–300', map3._computeNodes()[0].index === 281 &&
-  map3._computeNodes()[19].index === 300);
+check('第 30 章节点 581–600', map3._computeNodes()[0].index === 581 &&
+  map3._computeNodes()[19].index === 600);
 map3.chapter = 1;
 
 tap(mapL.back.cx, mapL.back.cy);
@@ -3104,15 +3294,23 @@ check('结算分享上下文：主线关卡标题/数据/地图深链',
   'kind=' + ctxLevel.kind + ' title=' + ctxLevel.title + ' query=' + ctxLevel.query);
 
 var ctxChapter = app.share.resultContext({
-  levelIndex: 20, n: 6, timeMs: 92000, moves: 15, paws: 2
+  levelIndex: 20, n: 6, timeMs: 92000, moves: 15, paws: 2, chapterCompleted: true
 });
-check('第 20 关结算切换为章节完成分享',
+check('章节 20/20 结算切换为章节完成分享',
   ctxChapter.kind === 'chapter' &&
   ctxChapter.title === fmt(copy.shareChapterTitle, 1) &&
   ctxChapter.query === 'f=share&t=map&c=1' &&
   ctxChapter.data.chapterStart === 1 &&
   ctxChapter.data.chapterEnd === 20,
   'kind=' + ctxChapter.kind + ' title=' + ctxChapter.title);
+
+var ctxChapterPartial = app.share.resultContext({
+  levelIndex: 20, n: 6, timeMs: 92000, moves: 15, paws: 2, chapterCompleted: false
+});
+check('章节未 20/20 时分享仍用关卡卡',
+  ctxChapterPartial.kind === 'level' &&
+  ctxChapterPartial.data.levelIndex === 20,
+  'kind=' + ctxChapterPartial.kind);
 
 var shDailyDate = '2026-12-08';
 var ctxDaily = app.share.resultContext({
@@ -3629,12 +3827,16 @@ var rankTickets0 = app.progress.tickets();
 
 check('主域配置与开放数据域使用同一组托管 key',
   configUI.LEADERBOARD_KEY_DAILY === rankCore.DAILY_KEY &&
-  configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY);
+  configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY &&
+  configUI.LEADERBOARD_KEY_ENDLESS_TIMED === rankCore.ENDLESS_TIMED_KEY &&
+  configUI.LEADERBOARD_KEY_ENDLESS_CASUAL === rankCore.ENDLESS_CASUAL_KEY);
 check('好友排行配置与开放数据域声明',
   configUI.VERSION === '1.1.2' &&
   configUI.STAGE === 'S8' &&
   configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
   configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&
+  configUI.LEADERBOARD_KEY_ENDLESS_TIMED === 'md_endless_time_v1' &&
+  configUI.LEADERBOARD_KEY_ENDLESS_CASUAL === 'md_endless_casual_v1' &&
   configUI.LEADERBOARD_TOP_N === 10 &&
   configUI.LEADERBOARD_ENTRY_ENABLED === true &&
   JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game.json'), 'utf8'))
@@ -3764,39 +3966,71 @@ check('主线榜解析首次通关数并拒绝缺省值',
   rankCore.parseMain(JSON.stringify({ cleared: 37 })).cleared === 37 &&
   rankCore.parseMain(JSON.stringify({ cleared: -1 })) === null &&
   rankCore.parseMain('not-json') === null);
+check('无尽榜只解析当天、合法层数与用时',
+  rankCore.parseEndless(JSON.stringify({
+    date: rankToday, floors: 7, timeMs: 125000
+  }), rankToday).floors === 7 &&
+  rankCore.parseEndless(JSON.stringify({
+    date: rankToday, floors: 7, timeMs: 125000
+  }), '2000-01-01') === null &&
+  rankCore.parseEndless(JSON.stringify({ date: rankToday, floors: 0, timeMs: 1 }), rankToday) === null &&
+  rankCore.parseEndless(JSON.stringify({
+    date: rankToday, floors: 10000, timeMs: 1
+  }), rankToday) === null &&
+  rankCore.parseEndless(JSON.stringify({
+    date: rankToday, floors: 3, timeMs: 8 * 24 * 3600 * 1000
+  }), rankToday) === null &&
+  rankCore.parseEndless(JSON.stringify({ date: rankToday, floors: 3 }), rankToday) === null);
 
 var rankFriends = [
   {
     openid: 'f1', nickname: '猫一', avatarUrl: '',
-    KVDataList: [rankKV(rankCore.DAILY_KEY, {
-      date: rankToday, timeMs: 61000, paws: 2
-    })]
+    KVDataList: [
+      rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 61000, paws: 2 }),
+      rankKV(rankCore.ENDLESS_TIMED_KEY, {
+        date: rankToday, floors: 4, timeMs: 50000
+      })
+    ]
   },
   {
     openid: 'f2', nickname: '猫二', avatarUrl: '',
     KVDataList: [
       rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 61000, paws: 3 }),
-      rankKV(rankCore.MAIN_KEY, { cleared: 12, total: 300 })
+      rankKV(rankCore.MAIN_KEY, { cleared: 12, total: 600 }),
+      rankKV(rankCore.ENDLESS_TIMED_KEY, {
+        date: rankToday, floors: 6, timeMs: 70000
+      }),
+      rankKV(rankCore.ENDLESS_CASUAL_KEY, {
+        date: rankToday, floors: 3, timeMs: 20000
+      })
     ]
   },
   {
     openid: 'f3', nickname: '猫三', avatarUrl: '',
     KVDataList: [
       rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 59000, paws: 1 }),
-      rankKV(rankCore.MAIN_KEY, { cleared: 7, total: 300 })
+      rankKV(rankCore.MAIN_KEY, { cleared: 7, total: 600 }),
+      rankKV(rankCore.ENDLESS_TIMED_KEY, {
+        date: rankToday, floors: 6, timeMs: 60000
+      })
     ]
   },
   {
     openid: 'f4', nickname: '旧猫', avatarUrl: '',
     KVDataList: [
       rankKV(rankCore.DAILY_KEY, { date: '2000-01-01', timeMs: 30000, paws: 3 }),
-      rankKV(rankCore.MAIN_KEY, { cleared: 20, total: 300 })
+      rankKV(rankCore.MAIN_KEY, { cleared: 20, total: 600 }),
+      rankKV(rankCore.ENDLESS_TIMED_KEY, {
+        date: '2000-01-01', floors: 9, timeMs: 30000
+      })
     ]
   }
 ];
 var rankSelfKV = [
   rankKV(rankCore.DAILY_KEY, { date: rankToday, timeMs: 50000, paws: 1 }),
-  rankKV(rankCore.MAIN_KEY, { cleared: 7, total: 300 })
+  rankKV(rankCore.MAIN_KEY, { cleared: 7, total: 600 }),
+  rankKV(rankCore.ENDLESS_TIMED_KEY, { date: rankToday, floors: 5, timeMs: 40000 }),
+  rankKV(rankCore.ENDLESS_CASUAL_KEY, { date: rankToday, floors: 2, timeMs: 30000 })
 ];
 var rankSelfInfo = { openId: 'me', nickName: '我', avatarUrl: '' };
 
@@ -3827,6 +4061,45 @@ check('主线榜按首通数排序且同关数并列',
   rankMain.rows[3].score.cleared === 7 &&
   rankMain.rows[3].isSelf === true,
   'ranks=' + rankMain.rows.map(function (x) { return x.rank; }).join(','));
+
+var rankEndlessTimed = rankCore.buildRanking(rankFriends, { KVDataList: rankSelfKV },
+  rankSelfInfo, rankToday, 'endlessTimed', 10, true);
+check('无尽限时榜按层数降序、同层用时短者靠前',
+  rankEndlessTimed.rows.length === 4 &&
+  rankEndlessTimed.rows[0].entry.nickname === '猫三' &&
+  rankEndlessTimed.rows[1].entry.nickname === '猫二' &&
+  rankEndlessTimed.rows[2].isSelf &&
+  rankEndlessTimed.rows[3].entry.nickname === '猫一' &&
+  rankEndlessTimed.rows[0].rank === 1 &&
+  rankEndlessTimed.rows[1].rank === 2 &&
+  rankEndlessTimed.rows[3].rank === 4,
+  'order=' + rankEndlessTimed.rows.map(function (x) {
+    return (x.entry.nickname || 'self') + ':' + x.score.floors + '/' + x.score.timeMs;
+  }).join(','));
+var rankEndlessCasual = rankCore.buildRanking(rankFriends, { KVDataList: rankSelfKV },
+  rankSelfInfo, rankToday, 'endlessCasual', 10, true);
+check('无尽悠闲榜与限时榜数据互相隔离',
+  rankEndlessCasual.rows.length === 2 &&
+  rankEndlessCasual.rows[0].entry.nickname === '猫二' &&
+  rankEndlessCasual.rows[0].score.floors === 3 &&
+  rankEndlessCasual.rows[1].isSelf &&
+  rankEndlessCasual.rows[1].score.floors === 2,
+  'rows=' + rankEndlessCasual.rows.length);
+var rankEndlessTieFriends = [
+  { openid: 'e1', nickname: 'E1', avatarUrl: '', KVDataList: [
+    rankKV(rankCore.ENDLESS_TIMED_KEY, { date: rankToday, floors: 5, timeMs: 60000 })
+  ] },
+  { openid: 'e2', nickname: 'E2', avatarUrl: '', KVDataList: [
+    rankKV(rankCore.ENDLESS_TIMED_KEY, { date: rankToday, floors: 5, timeMs: 60000 })
+  ] }
+];
+var rankEndlessTie = rankCore.buildRanking(rankEndlessTieFriends,
+  { KVDataList: [] }, { openId: 'me', nickName: '我' }, rankToday,
+  'endlessTimed', 10, true);
+check('无尽同层数同用时并列名次',
+  rankEndlessTie.rows[0].rank === 1 &&
+  rankEndlessTie.rows[1].rank === 1,
+  'ranks=' + rankEndlessTie.rows.map(function (x) { return x.rank; }).join(','));
 
 var rankManyFriends = [];
 for (var rmi = 0; rmi < 12; rmi++) {
@@ -3911,17 +4184,55 @@ check('当天无成绩时只补传主线',
   rankLog.set[0].length === 1 &&
   rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_MAIN);
 
+// 无尽双榜：只上传当天最佳，两种模式分别写自己的 key
+app.endless.recordRun('timed', 3, 45000);
+app.endless.recordRun('casual', 2, 30000);
+var rankEndlessTimedRaw = JSON.parse(lb.endlessValue('timed'));
+var rankEndlessCasualRaw = JSON.parse(lb.endlessValue('casual'));
+check('无尽成绩值包含层数、用时、日期与模式',
+  rankEndlessTimedRaw.floors === 3 &&
+  rankEndlessTimedRaw.timeMs === 45000 &&
+  rankEndlessTimedRaw.date === rankToday &&
+  rankEndlessTimedRaw.mode === 'timed' &&
+  rankEndlessTimedRaw.wxgame.score === 3 &&
+  rankEndlessCasualRaw.floors === 2 &&
+  rankEndlessCasualRaw.mode === 'casual',
+  JSON.stringify(rankEndlessTimedRaw));
+rankLog.set.length = 0;
+lb.submitEndless('timed');
+check('无尽限时成绩写入限时 key',
+  rankLog.set.length === 1 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_ENDLESS_TIMED &&
+  JSON.parse(rankLog.set[0][0].value).floors === 3);
+rankLog.set.length = 0;
+lb.submitEndless('casual');
+check('无尽悠闲成绩写入悠闲 key',
+  rankLog.set.length === 1 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_ENDLESS_CASUAL &&
+  JSON.parse(rankLog.set[0][0].value).floors === 2);
+rankLog.set.length = 0;
+lb.syncAll();
+check('补传包含主线与两种无尽共三个当天 key',
+  rankLog.set.length === 1 &&
+  rankLog.set[0].length === 3 &&
+  rankLog.set[0][0].key === configUI.LEADERBOARD_KEY_MAIN &&
+  rankLog.set[0][1].key === configUI.LEADERBOARD_KEY_ENDLESS_TIMED &&
+  rankLog.set[0][2].key === configUI.LEADERBOARD_KEY_ENDLESS_CASUAL,
+  'keys=' + (rankLog.set[0] || []).map(function (x) { return x.key; }).join(','));
+
 rankLog.removed.length = 0;
 var rankDisableOk = null;
 lb.disable(function (ok) { rankDisableOk = ok; });
-check('关闭排行删除两个托管 key 并清标记',
+check('关闭排行删除四个托管 key 并清标记',
   rankDisableOk === true &&
   lb.optIn() === false &&
   lb.pendingDelete() === false &&
   rankLog.removed.length === 1 &&
-  rankLog.removed[0].length === 2 &&
+  rankLog.removed[0].length === 4 &&
   rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_DAILY) !== -1 &&
-  rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_MAIN) !== -1);
+  rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_MAIN) !== -1 &&
+  rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_ENDLESS_TIMED) !== -1 &&
+  rankLog.removed[0].indexOf(configUI.LEADERBOARD_KEY_ENDLESS_CASUAL) !== -1);
 
 // 删除失败：保留待删除标记，下次回前台重试
 lb.enable();
@@ -3946,6 +4257,15 @@ var rankDailyL = app.layout.daily();
 check('每日页排行入口在分享左侧且不重叠',
   rankDailyL.share.cx - rankDailyL.share.r >
   rankDailyL.rank.cx + rankDailyL.rank.r);
+var rankTabsL = app.layout.leaderboard().tabs;
+check('排行四标签等宽排开且不重叠',
+  Math.abs(rankTabsL.daily.w - rankTabsL.endlessCasual.w) < 0.01 &&
+  rankTabsL.daily.x + rankTabsL.daily.w <= rankTabsL.main.x &&
+  rankTabsL.main.x + rankTabsL.main.w <= rankTabsL.endlessTimed.x &&
+  rankTabsL.endlessTimed.x + rankTabsL.endlessTimed.w <= rankTabsL.endlessCasual.x &&
+  rankTabsL.endlessCasual.x + rankTabsL.endlessCasual.w <= app.env.width,
+  'x=' + [rankTabsL.daily.x, rankTabsL.main.x,
+    rankTabsL.endlessTimed.x, rankTabsL.endlessCasual.x].join(','));
 
 // 页面流程：说明 → 开启 → 列表 → 切榜 → 拖动 → 设置关闭
 rankLog.auth = 'granted';
@@ -4017,6 +4337,31 @@ check('切换到主线榜并重新排序',
   rankMainViews[0].config.board === 'main' &&
   rankIndex.state.board === 'main' &&
   rankIndex.state.rows[0].entry.nickname === '旧猫');
+rankLog.posts.length = 0;
+tap(rankReadyL.tabs.endlessTimed.x + rankReadyL.tabs.endlessTimed.w / 2,
+  rankReadyL.tabs.endlessTimed.y + rankReadyL.tabs.endlessTimed.h / 2);
+frames(app, 1);
+var rankEndlessViews = rankLog.posts.filter(function (m) { return m.type === 'view'; });
+check('切换到无尽限时榜并按层数/用时排序',
+  rankScene.board === 'endlessTimed' &&
+  !!rankEndlessViews.length &&
+  rankEndlessViews[0].board === 'endlessTimed' &&
+  rankIndex.state.board === 'endlessTimed' &&
+  rankIndex.state.rows.length === 4 &&
+  rankIndex.state.rows[0].entry.nickname === '猫三' &&
+  rankIndex.state.rows[2].isSelf,
+  'board=' + rankIndex.state.board + ' rows=' + rankIndex.state.rows.length);
+rankLog.posts.length = 0;
+tap(rankReadyL.tabs.endlessCasual.x + rankReadyL.tabs.endlessCasual.w / 2,
+  rankReadyL.tabs.endlessCasual.y + rankReadyL.tabs.endlessCasual.h / 2);
+frames(app, 1);
+check('切换到无尽悠闲榜只显示该模式成绩',
+  rankScene.board === 'endlessCasual' &&
+  rankIndex.state.board === 'endlessCasual' &&
+  rankIndex.state.rows.length === 2 &&
+  rankIndex.state.rows[0].entry.nickname === '猫二' &&
+  rankIndex.state.rows[1].isSelf,
+  'board=' + rankIndex.state.board + ' rows=' + rankIndex.state.rows.length);
 tap(rankReadyL.tabs.daily.x + rankReadyL.tabs.daily.w / 2,
   rankReadyL.tabs.daily.y + rankReadyL.tabs.daily.h / 2);
 frames(app, 1);
@@ -4101,7 +4446,7 @@ check('确认后关闭排行、删除成绩并回到说明页',
   lb.optIn() === false &&
   lb.pendingDelete() === false &&
   rankLog.removed.length === 1 &&
-  rankLog.removed[0].length === 2 &&
+  rankLog.removed[0].length === 4 &&
   app.toast.text === copy.rankRemoved &&
   rankIndex.state.rows.length === 0,
   'mode=' + rankScene.mode + ' toast=' + app.toast.text);
@@ -4239,6 +4584,231 @@ configUI.LEADERBOARD_ENTRY_ENABLED = false;
 rankLog.auth = 'undetermined';
 rankLog.autoDeliver = true;
 networkType = 'wifi';
+
+/* ---------------- 7f2. 无尽模式页面 ---------------- */
+
+console.log('[7f2] 无尽模式页面（横幅 / 大厅 / 对局 / 结算）');
+var endlessUnlockedOld = app.endless.unlocked;
+app.endless.unlocked = function () { return true; };
+configUI.LEADERBOARD_ENTRY_ENABLED = true;
+
+var homeNormalL = app.layout.home();
+var homeEndlessL = app.layout.home({ endless: true });
+check('未解锁时首页不绘制无尽横幅', !homeNormalL.endless);
+check('解锁后横幅位于主按钮与三宫格之间且不越界',
+  !!homeEndlessL.endless &&
+  homeEndlessL.endless.y >= homeEndlessL.cta.y + homeEndlessL.cta.h &&
+  homeEndlessL.endless.y + homeEndlessL.endless.h <= homeEndlessL.cards[0].y &&
+  homeEndlessL.endless.x >= 0 &&
+  homeEndlessL.endless.x + homeEndlessL.endless.w <= app.env.width,
+  homeEndlessL.endless ? JSON.stringify(homeEndlessL.endless) : 'missing');
+var homeSceneE = app.sm.top();
+homeSceneE.t = 1;
+homeSceneE.render(app.renderer);
+check('首页绘制无尽横幅标题与说明',
+  app.renderer.ctx.texts.indexOf(copy.homeEndless) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.homeEndlessSub) !== -1);
+
+tap(homeEndlessL.endless.x + homeEndlessL.endless.w / 2,
+  homeEndlessL.endless.y + homeEndlessL.endless.h / 2);
+frames(app, 1);
+check('点击横幅进入无尽大厅', sceneName(app) === 'endless');
+var endlessLobby = app.sm.top();
+endlessLobby.render(app.renderer);
+var lobbyL = endlessLobby.L;
+check('无尽大厅模式卡 / 规则 / 开始按钮在屏内',
+  lobbyL.modes.timed.y + lobbyL.modes.timed.h <= lobbyL.rules.y &&
+  lobbyL.rules.y + lobbyL.rules.h <= lobbyL.cta.y &&
+  lobbyL.cta.y + lobbyL.cta.h <= app.env.height,
+  'rulesBottom=' + (lobbyL.rules.y + lobbyL.rules.h) + ' ctaY=' + lobbyL.cta.y);
+check('无尽大厅默认展示限时规则',
+  endlessLobby.mode === 'timed' &&
+  app.renderer.ctx.texts.indexOf(copy.endlessRuleTimed1) !== -1);
+checkNoBadText('无尽大厅');
+
+tap(lobbyL.modes.casual.x + lobbyL.modes.casual.w / 2,
+  lobbyL.modes.casual.y + lobbyL.modes.casual.h / 2);
+frames(app, 1);
+check('切换悠闲模式并即时更新规则',
+  endlessLobby.mode === 'casual' &&
+  app.endless.mode() === 'casual' &&
+  app.renderer.ctx.texts.indexOf(copy.endlessRuleCasual1) !== -1);
+
+tap(lobbyL.rank.cx, lobbyL.rank.cy);
+frames(app, 1);
+check('大厅奖杯进入无尽悠闲榜',
+  sceneName(app) === 'leaderboard' &&
+  app.sm.top().board === 'endlessCasual');
+app.sm.pop();
+frames(app, 1);
+
+tap(lobbyL.cta.x + lobbyL.cta.w / 2, lobbyL.cta.y + lobbyL.cta.h / 2);
+frames(app, 1);
+var eg = app.sm.top();
+var egGiven = eg.level.givens ? eg.level.givens.length : 0;
+check('悠闲对局从 6×6 首层开始且不限时',
+  sceneName(app) === 'endless-game' &&
+  eg.mode === 'casual' && eg.floor === 0 && eg.n === 6 &&
+  eg.timerMs === 0 && eg.cells.length === 36,
+  'mode=' + eg.mode + ' n=' + eg.n + ' timer=' + eg.timerMs);
+check('无尽开局预放猫锁定',
+  countCells(eg, 2) === egGiven &&
+  Object.keys(eg.givenSet).length === egGiven);
+
+var freeIdx = -1;
+for (var efi = 0; efi < eg.cells.length; efi++) {
+  if (!eg.givenSet[efi]) { freeIdx = efi; break; }
+}
+var freeR = Math.floor(freeIdx / eg.n);
+var freeC = freeIdx % eg.n;
+tapCell(app, eg, freeR, freeC);
+var cycle1 = eg.cells[freeIdx];
+tapCell(app, eg, freeR, freeC);
+var cycle2 = eg.cells[freeIdx];
+tap(eg.L.endless.undo.cx, eg.L.endless.undo.cy);
+var cycle3 = eg.cells[freeIdx];
+tap(eg.L.endless.undo.cx, eg.L.endless.undo.cy);
+check('三态点击与撤销回退',
+  cycle1 === 1 && cycle2 === 2 && cycle3 === 1 &&
+  eg.cells[freeIdx] === 0,
+  cycle1 + '→' + cycle2 + '→' + cycle3 + '→' + eg.cells[freeIdx]);
+check('开局无冲突', !hasConflict(eg));
+
+var coinsBeforeFloor = app.progress.coins();
+fillSolution(app, eg);
+check('填满唯一解自动判定通关', eg.solvedFlag === true);
+frames(app, 40);
+check('通关一层自动进入下一层',
+  eg.floor === 1 && eg.solvedFlag === false &&
+  eg.cells.length === 36);
+check('每层到账 6 金币并提示',
+  app.progress.coins() === coinsBeforeFloor + 6 &&
+  app.toast.text === fmt(copy.endlessFloorGain, 1, 6),
+  'coins=' + (app.progress.coins() - coinsBeforeFloor) + ' toast=' + app.toast.text);
+
+// 悠闲模式：第 4 次误放结束
+var pairA = -1;
+var pairB = -1;
+for (var pr = 0; pr < eg.n && pairA < 0; pr++) {
+  for (var pc = 0; pc < eg.n - 1; pc++) {
+    var p0 = pr * eg.n + pc;
+    var p1 = p0 + 1;
+    if (!eg.givenSet[p0] && !eg.givenSet[p1] &&
+      eg.cells[p0] === 0 && eg.cells[p1] === 0) {
+      pairA = p0;
+      pairB = p1;
+      break;
+    }
+  }
+}
+eg.mistakes = 3;
+tapCell(app, eg, Math.floor(pairA / eg.n), pairA % eg.n);
+tapCell(app, eg, Math.floor(pairA / eg.n), pairA % eg.n);
+tapCell(app, eg, Math.floor(pairB / eg.n), pairB % eg.n);
+tapCell(app, eg, Math.floor(pairB / eg.n), pairB % eg.n);
+frames(app, 1);
+var casualEnd = app.sm.top();
+check('悠闲第 4 次误放结束并进入结算',
+  sceneName(app) === 'endless-result' &&
+  casualEnd.info.reason === 'mistakes' &&
+  casualEnd.info.floors === 1,
+  'scene=' + sceneName(app) + ' reason=' + (casualEnd && casualEnd.info.reason));
+casualEnd.t = 1;
+casualEnd.render(app.renderer);
+check('无尽结算展示层数/用时/金币与重试/返回',
+  app.renderer.ctx.texts.indexOf(copy.endlessResultTitle) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.endlessResultRetry) !== -1 &&
+  app.renderer.ctx.texts.indexOf(copy.endlessResultBack) !== -1);
+checkNoBadText('无尽结算');
+var endlessResultL = app.layout.endlessResult();
+check('无尽结算按钮在屏内',
+  endlessResultL.primary.y + endlessResultL.primary.h <= app.env.height &&
+  endlessResultL.secondary.y + endlessResultL.secondary.h <=
+    endlessResultL.primary.y);
+
+tap(endlessResultL.primary.x + endlessResultL.primary.w / 2,
+  endlessResultL.primary.y + endlessResultL.primary.h / 2);
+frames(app, 1);
+check('再来一局重置到首层',
+  sceneName(app) === 'endless-game' &&
+  app.sm.top().floor === 0 &&
+  app.sm.top().mode === 'casual');
+
+// 主动结束：确认后结算，返回应回到大厅而不是死棋盘
+var egQuit = app.sm.top();
+tap(egQuit.L.back.cx, egQuit.L.back.cy);
+frames(app, 1);
+check('无尽对局返回先弹结束确认',
+  sceneName(app) === 'confirm' &&
+  app.sm.top().opts.title === copy.endlessQuitTitle);
+var endlessConfirmL = app.layout.confirm();
+tap(endlessConfirmL.ok.x + endlessConfirmL.ok.w / 2,
+  endlessConfirmL.ok.y + endlessConfirmL.ok.h / 2);
+frames(app, 1);
+check('确认结束后进入无尽结算',
+  sceneName(app) === 'endless-result' &&
+  app.sm.top().info.reason === 'quit' &&
+  app.sm.top().info.floors === 0);
+tap(app.layout.endlessResult().back.cx, app.layout.endlessResult().back.cy);
+frames(app, 1);
+check('无尽结算返回到大厅而非已结束棋盘',
+  sceneName(app) === 'endless');
+
+// 限时模式：误放扣 5 秒，时间耗尽结束
+endlessLobby = app.sm.top();
+endlessLobby.render(app.renderer);
+lobbyL = app.layout.endless();
+tap(lobbyL.modes.timed.x + lobbyL.modes.timed.w / 2,
+  lobbyL.modes.timed.y + lobbyL.modes.timed.h / 2);
+frames(app, 1);
+tap(lobbyL.cta.x + lobbyL.cta.w / 2, lobbyL.cta.y + lobbyL.cta.h / 2);
+frames(app, 1);
+var tg = app.sm.top();
+check('限时对局首层倒计时 90 秒',
+  sceneName(app) === 'endless-game' &&
+  tg.mode === 'timed' && tg.n === 6 &&
+  tg.timerMs > 89000 && tg.timerMs <= 90000,
+  'timer=' + (tg && tg.timerMs));
+var timedA = -1;
+var timedB = -1;
+for (var tr = 0; tr < tg.n && timedA < 0; tr++) {
+  for (var tc = 0; tc < tg.n - 1; tc++) {
+    var tw0 = tr * tg.n + tc;
+    var tw1 = tw0 + 1;
+    if (!tg.givenSet[tw0] && !tg.givenSet[tw1] &&
+      tg.cells[tw0] === 0 && tg.cells[tw1] === 0) {
+      timedA = tw0;
+      timedB = tw1;
+      break;
+    }
+  }
+}
+tapCell(app, tg, Math.floor(timedA / tg.n), timedA % tg.n);
+tapCell(app, tg, Math.floor(timedA / tg.n), timedA % tg.n);
+var timedBefore = tg.timerMs;
+tapCell(app, tg, Math.floor(timedB / tg.n), timedB % tg.n);
+tapCell(app, tg, Math.floor(timedB / tg.n), timedB % tg.n);
+check('限时误放扣 5 秒并提示',
+  tg.mistakes === 1 &&
+  Math.abs((timedBefore - tg.timerMs) - 5000) < 0.01 &&
+  app.toast.text === fmt(copy.endlessMistakePenalty, 5),
+  'before=' + timedBefore + ' timer=' + tg.timerMs + ' toast=' + app.toast.text);
+tg.timerMs = 1;
+tg.update(0.01);
+frames(app, 1);
+check('时间耗尽进入结算',
+  sceneName(app) === 'endless-result' &&
+  app.sm.top().info.reason === 'timeout',
+  'scene=' + sceneName(app));
+tap(app.layout.endlessResult().back.cx, app.layout.endlessResult().back.cy);
+frames(app, 1);
+check('限时结算返回大厅', sceneName(app) === 'endless');
+tap(app.layout.endless().back.cx, app.layout.endless().back.cy);
+frames(app, 1);
+check('无尽大厅返回首页', sceneName(app) === 'home');
+
+app.endless.unlocked = endlessUnlockedOld;
+configUI.LEADERBOARD_ENTRY_ENABLED = false;
 
 /* ---------------- 7g. S6 广告（激励视频 / 插屏） ---------------- */
 
@@ -4904,6 +5474,41 @@ check('小屏首页内容依次排开不越界',
   ' cta=' + SH.cta.y.toFixed(1) +
   ' cardsBottom=' + (SH.cards[0].y + SH.cards[0].h).toFixed(1) +
   ' footer=' + SH.footerY.toFixed(1));
+var SHE = small.home({ endless: true });
+check('小屏无尽横幅不压三宫格与页脚',
+  !!SHE.endless &&
+  SHE.endless.y >= SHE.cta.y + SHE.cta.h &&
+  SHE.endless.y + SHE.endless.h <= SHE.cards[0].y &&
+  SHE.cards[0].y + SHE.cards[0].h < SHE.footerY &&
+  SHE.footerY <= 568 + 0.5,
+  'bannerBottom=' + (SHE.endless ? SHE.endless.y + SHE.endless.h : 0) +
+  ' cardTop=' + SHE.cards[0].y.toFixed(1));
+var SEL = small.endless();
+check('小屏无尽大厅模式卡/规则/按钮在屏内',
+  SEL.hero.y + SEL.hero.h <= SEL.modes.timed.y &&
+  SEL.modes.timed.y + SEL.modes.timed.h <= SEL.rules.y &&
+  SEL.modes.casual.y === SEL.modes.timed.y &&
+  SEL.rules.y + SEL.rules.h <= SEL.cta.y &&
+  SEL.cta.y + SEL.cta.h <= 568 + 0.5 &&
+  SEL.modes.timed.x + SEL.modes.timed.w <= SEL.modes.casual.x,
+  'rulesBottom=' + (SEL.rules.y + SEL.rules.h).toFixed(1) +
+  ' ctaY=' + SEL.cta.y.toFixed(1));
+var SEG = small.endlessGame(9);
+check('小屏无尽对局棋盘与两枚工具在屏内',
+  SEG.board.y + SEG.board.size <= SEG.band.y + 0.5 &&
+  SEG.tools.length === 2 &&
+  SEG.tools[0].capsule.x >= 0 &&
+  SEG.tools[1].capsule.x + SEG.tools[1].capsule.w <= 320 + 0.5 &&
+  SEG.tools[0].capsule.x + SEG.tools[0].capsule.w <=
+    SEG.tools[1].capsule.x + 0.5,
+  'boardBottom=' + (SEG.board.y + SEG.board.size).toFixed(1));
+var SER = small.endlessResult();
+check('小屏无尽结算卡片与按钮在屏内',
+  SER.stats.y + SER.stats.h <= SER.best.y &&
+  SER.best.y + SER.best.h <= SER.secondary.y &&
+  SER.secondary.y + SER.secondary.h <= SER.primary.y &&
+  SER.primary.y + SER.primary.h <= 568 + 0.5,
+  'primaryBottom=' + (SER.primary.y + SER.primary.h).toFixed(1));
 
 var SMAP = small.levelmap();
 var smapRows = 5;

@@ -1423,6 +1423,10 @@ GameScene.prototype._settle = function () {
   // 主线榜只认首次通关数；重玩不改变排名，不重复上传
   if (res.firstClear) this.app.leaderboard.submitMain();
 
+  // 章节分享只认真正的 20/20，不按“第 20、40、…关”推断
+  var chapterNo = Math.floor((this.index - 1) / config.CHAPTER_SIZE) + 1;
+  var chapterDone = this.app.progress.chapterCompleted(chapterNo);
+
   this.resultInfo = {
     levelIndex: this.index,
     n: this.n,
@@ -1437,7 +1441,8 @@ GameScene.prototype._settle = function () {
     bestTimeMs: res.bestTimeMs,
     newCats: meta2.cats,
     newAchievements: meta2.achievements,
-    nextIndex: levels.get(this.index + 1) ? this.index + 1 : 0
+    chapterCompleted: chapterDone,
+    nextIndex: this.app.progress.nextPlayable(this.index)
   };
 };
 

@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "note": "1–20 新手教学快照：4×4 10 关 + 5×5 10 关；由旧版 pack-001 提取，保留原题面与教学曲线。",
+  "total": 20,
+  "levels": [
+    {
+      "id": "E001",
+      "n": 4,
+      "r": "baaabaaabcccddcc",
+      "s": "2031",
+      "t": 1,
+      "d": 4,
+      "b": 0,
+      "seed": 3235715380,
+      "g": "203."
+    },
+    {
+      "id": "E002",
+      "n": 4,
+      "r": "aaabaaabcccdccdd",
+      "s": "1302",
+      "t": 1,
+      "d": 6,
+      "b": 0,
+      "seed": 2695094897,
+      "g": ".30."
+    },
+    {
+      "id": "E003",
+      "n": 4,
+      "r": "baaabaaabbbcdddc",
+      "s": "2031",
+      "t": 1,
+      "d": 12,
+      "b": 0,
+      "seed": 962165941,
+      "g": ".0.."
+    },
+    {
+      "id": "E004",
+      "n": 4,
+      "r": "aaabaaabcbbbccdd",
+      "s": "1302",
+      "t": 1,
+      "d": 28,
+      "b": 0,
+      "seed": 2763871439,
+      "h": 8
+    },
+    {
+      "id": "E005",
+      "n": 4,
+      "r": "baaabaacbaccddcc",
+      "s": "2031",
+      "t": 1,
+      "d": 32,
+      "b": 0,
+      "seed": 3947630376
+    },
+    {
+      "id": "E006",
+      "n": 4,
+      "r": "aaabcaabcccbccdd",
+      "s": "1302",
+      "t": 1,
+      "d": 32,
+      "b": 0,
+      "seed": 1972708897
+    },
+    {
+      "id": "E007",
+      "n": 4,
+      "r": "baaabababbbcdddc",
+      "s": "2031",
+      "t": 1,
+      "d": 32,
+      "b": 0,
+      "seed": 1263048908
+    },
+    {
+      "id": "E008",
+      "n": 4,
+      "r": "aaabacabccabccdd",
+      "s": "1302",
+      "t": 1,
+      "d": 32,
+      "b": 0,
+      "seed": 3259952045
+    },
+    {
+      "id": "E009",
+      "n": 4,
+      "r": "baaabacabcccddcc",
+      "s": "2031",
+      "t": 1,
+      "d": 32,
+      "b": 0,
+      "seed": 2596539598
+    },
+    {
+      "id": "E010",
+      "n": 4,
+      "r": "aaabaacbcccbccdd",
+      "s": "1302",
+      "t": 1,
+      "d": 32,
+      "b": 0,
+      "seed": 2788929698
+    },
+    {
+      "id": "E011",
+      "n": 5,
+      "r": "bbaaabbcccdddecdddeedddee",
+      "s": "20413",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 1503154379
+    },
+    {
+      "id": "E012",
+      "n": 5,
+      "r": "bbaaabbcccddeecdddeedddee",
+      "s": "20413",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 1536709617
+    },
+    {
+      "id": "E013",
+      "n": 5,
+      "r": "bbaaabbccceecddeedddeeddd",
+      "s": "30241",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 2077306687
+    },
+    {
+      "id": "E014",
+      "n": 5,
+      "r": "bbaaabbccceecddeeeddeeddd",
+      "s": "30241",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 2245082877
+    },
+    {
+      "id": "E015",
+      "n": 5,
+      "r": "bbbaabbbaabeccdeeecdeeecd",
+      "s": "30241",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 1924336640
+    },
+    {
+      "id": "E016",
+      "n": 5,
+      "r": "bcaaabcaaabccddeedddeeddd",
+      "s": "30241",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 2210688996
+    },
+    {
+      "id": "E017",
+      "n": 5,
+      "r": "cbaaacbbaacbdadeedddeeddd",
+      "s": "42031",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 1942938640
+    },
+    {
+      "id": "E018",
+      "n": 5,
+      "r": "aaabbcabbbcadddcedddeeddd",
+      "s": "24031",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 1907411926
+    },
+    {
+      "id": "E019",
+      "n": 5,
+      "r": "aabbbaabbbcabbbccdddeeedd",
+      "s": "13042",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 1368933427
+    },
+    {
+      "id": "E020",
+      "n": 5,
+      "r": "aabbbaabbbcabebcddeecdeee",
+      "s": "13024",
+      "t": 1,
+      "d": 35,
+      "b": 0,
+      "seed": 2161047687
+    }
+  ]
+}

@@ -24,6 +24,13 @@ var state = {
   seq: 0
 };
 
+function normalizeBoard(board) {
+  if (board === 'main' || board === 'endlessTimed' || board === 'endlessCasual') {
+    return board;
+  }
+  return 'daily';
+}
+
 function sharedCanvas() {
   if (typeof wx === 'undefined' || typeof wx.getSharedCanvas !== 'function') return null;
   try { return wx.getSharedCanvas(); } catch (e) { return null; }
@@ -94,7 +101,12 @@ function fetchAll() {
   state.scroll = 0;
   draw();
 
-  var keyList = [state.config.keys.daily, state.config.keys.main];
+  var keyList = [
+    state.config.keys.daily,
+    state.config.keys.main,
+    state.config.keys.endlessTimed,
+    state.config.keys.endlessCasual
+  ];
 
   function alive() { return seq === state.seq; }
 
@@ -152,7 +164,7 @@ function fetchAll() {
 function applyView(config, board) {
   var prevBoard = state.board;
   state.config = config;
-  state.board = board === 'main' ? 'main' : 'daily';
+  state.board = normalizeBoard(board);
   state.today = config.today || '';
   state.selfEnabled = !!config.selfEnabled;
   if (prevBoard !== state.board) state.scroll = 0;

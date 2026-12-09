@@ -22,6 +22,7 @@ var Signin = require('./services/signin');
 var Collection = require('./services/collection');
 var Achievements = require('./services/achievements');
 var Shop = require('./services/shop');
+var Endless = require('./services/endless');
 var Leaderboard = require('./services/leaderboard');
 var GameClub = require('./services/game-club');
 var AdReward = require('./services/ad-reward');
@@ -43,6 +44,9 @@ var CheckinScene = require('./ui/screens/checkin');
 var AlbumScene = require('./ui/screens/album');
 var AchievementsScene = require('./ui/screens/achievements');
 var ShopScene = require('./ui/screens/shop');
+var EndlessScene = require('./ui/screens/endless');
+var EndlessGameScene = require('./ui/screens/endless-game');
+var EndlessResultScene = require('./ui/screens/endless-result');
 var SettingsScene = require('./ui/screens/settings');
 var PrivacyScene = require('./ui/screens/privacy');
 var LeaderboardScene = require('./ui/screens/leaderboard');
@@ -68,7 +72,8 @@ function App() {
   this.signin = new Signin(this.progress, this.daily);
   this.achievements = new Achievements(this.progress, this.collection);
   this.shop = new Shop(this.progress);
-  this.leaderboard = new Leaderboard(this.progress, this.daily);
+  this.endless = new Endless(this.progress);
+  this.leaderboard = new Leaderboard(this.progress, this.daily, this.endless);
   this.gameClub = new GameClub();
   this.adReward = new AdReward(this.progress, this.daily, this.signin);
   this.adReward.init();
@@ -102,6 +107,9 @@ App.prototype._register = function () {
   this.sm.register('album', function (app) { return new AlbumScene(app); });
   this.sm.register('achievements', function (app) { return new AchievementsScene(app); });
   this.sm.register('shop', function (app) { return new ShopScene(app); });
+  this.sm.register('endless', function (app) { return new EndlessScene(app); });
+  this.sm.register('endless-game', function (app) { return new EndlessGameScene(app); });
+  this.sm.register('endless-result', function (app) { return new EndlessResultScene(app); });
   this.sm.register('settings', function (app) { return new SettingsScene(app); });
   this.sm.register('privacy', function (app) { return new PrivacyScene(app); });
   this.sm.register('leaderboard', function (app) { return new LeaderboardScene(app); });
@@ -161,6 +169,8 @@ App.prototype.start = function () {
       self.adReward.onShow();
       // 从分享卡进入 / 切回前台时，才按 query 路由到可达页面
       self.share.handleShow(options);
+      // 无尽对局回前台先暂停，避免玩家没准备好时计时继续走
+      self.sm.onShow();
     },
     onError: function (err) { logger.error(err); }
   });

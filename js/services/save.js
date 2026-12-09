@@ -26,6 +26,7 @@ function emptyResume() {
 function defaults() {
   return {
     schema: config.SAVE_SCHEMA,
+    contentVersion: config.CONTENT_VERSION,
     coins: config.INITIAL_COINS,
     tickets: config.INITIAL_TICKETS,
     makeupCards: config.INITIAL_MAKEUP_CARDS,
@@ -74,6 +75,20 @@ function defaults() {
       week: '',
       makeupCount: 0,
       lastInterstitialAt: 0
+    },
+    // 无尽模式：本机最佳 + 今日最佳，按模式分开；奖励按自然日封顶
+    endless: {
+      mode: 'timed',
+      timed: {
+        best: { date: '', floors: 0, timeMs: 0 },
+        today: { date: '', floors: 0, timeMs: 0 }
+      },
+      casual: {
+        best: { date: '', floors: 0, timeMs: 0 },
+        today: { date: '', floors: 0, timeMs: 0 }
+      },
+      rewardDate: '',
+      rewardCoins: 0
     },
     settings: {
       sound: true,
@@ -436,6 +451,41 @@ function normalizeCosmetics(raw) {
   return out;
 }
 
+function normalizeEndlessRecord(raw) {
+  var out = { date: '', floors: 0, timeMs: 0 };
+  raw = obj(raw);
+  if (!raw) return out;
+  out.date = date.isKey(raw.date) ? raw.date : '';
+  out.floors = int(raw.floors, 0, 0);
+  out.timeMs = int(raw.timeMs, 0, 0);
+  if (out.floors <= 0) {
+    out.date = '';
+    out.timeMs = 0;
+  }
+  return out;
+}
+
+function normalizeEndless(raw) {
+  var out = defaults().endless;
+  raw = obj(raw);
+  if (!raw) return out;
+
+  out.mode = raw.mode === 'casual' ? 'casual' : 'timed';
+  var timed = obj(raw.timed);
+  var casual = obj(raw.casual);
+  if (timed) {
+    out.timed.best = normalizeEndlessRecord(timed.best);
+    out.timed.today = normalizeEndlessRecord(timed.today);
+  }
+  if (casual) {
+    out.casual.best = normalizeEndlessRecord(casual.best);
+    out.casual.today = normalizeEndlessRecord(casual.today);
+  }
+  out.rewardDate = date.isKey(raw.rewardDate) ? raw.rewardDate : '';
+  out.rewardCoins = int(raw.rewardCoins, 0, 0);
+  return out;
+}
+
 /** 只接受已知字段，未知/缺失字段一律回落到默认值 */
 function normalize(raw) {
   var d = defaults();
@@ -494,6 +544,7 @@ function normalize(raw) {
   d.coachSeen = normalizeCoachSeen(raw.coachSeen);
   d.excludePaidSeen = bool(raw.excludePaidSeen, false);
   d.ads = normalizeAds(raw.ads);
+  d.endless = normalizeEndless(raw.endless);
 
   var st = obj(raw.settings);
   if (st) {
@@ -520,6 +571,16 @@ function normalize(raw) {
   }
   d.completed = cleanCompleted;
   d.resume = normalizeResume(migrateResumeRaw(raw.resume, from), total);
+
+  // 600 关章节制替换旧 300 关：旧主线的通关记录和顺序前沿不能挂到新题面上。
+  // 只重置主线四字段，侧线经济、图鉴、每日、签到与设置全部保留。
+  if (raw.contentVersion !== config.CONTENT_VERSION) {
+    d.completed = {};
+    d.unlocked = 1;
+    d.lastLevel = 1;
+    d.resume = emptyResume();
+  }
+  d.contentVersion = config.CONTENT_VERSION;
   d.schema = config.SAVE_SCHEMA;
   return d;
 }

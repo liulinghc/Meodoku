@@ -118,6 +118,41 @@ Progress.prototype.isCompleted = function (index) {
   return !!this.d().completed[index];
 };
 
+function chapterStart(chapter) {
+  return (chapter - 1) * config.CHAPTER_SIZE + 1;
+}
+
+/** 某章是否 20/20 全部通关。第 1–2 章用于顺序引导，第 3 章起整章开放。 */
+Progress.prototype.chapterCompleted = function (chapter) {
+  var start = chapterStart(chapter);
+  var end = start + config.CHAPTER_SIZE - 1;
+  for (var i = start; i <= end; i++) {
+    if (!this.d().completed[i]) return false;
+  }
+  return true;
+};
+
+/**
+ * 结算页“下一关”的落点：
+ * - 本章未完成时，取本章第一个已解锁且未通关的关；
+ * - 本章 20/20 后，取下一章起点（解锁前沿已推进到下一章末尾）；
+ * - 全部完成返回 0。
+ */
+Progress.prototype.nextPlayable = function (index) {
+  var total = config.CHAPTER_SIZE * config.CHAPTER_COUNT;
+  var chapter = Math.floor((index - 1) / config.CHAPTER_SIZE) + 1;
+  var start = chapterStart(chapter);
+  var end = Math.min(total, start + config.CHAPTER_SIZE - 1);
+  if (!this.chapterCompleted(chapter)) {
+    for (var i = start; i <= end; i++) {
+      if (this.isUnlocked(i) && !this.isCompleted(i)) return i;
+    }
+    return 0;
+  }
+  var next = end + 1;
+  return next <= total && this.isUnlocked(next) ? next : 0;
+};
+
 /** 已通关关卡的历史最高猫爪数；未通关返回 0 */
 Progress.prototype.pawsOf = function (index) {
   var e = this.d().completed[index];
@@ -193,7 +228,23 @@ Progress.prototype.completeLevel = function (index, info) {
   if (paws > (entry.paws || 0)) entry.paws = paws;
   d.completed[index] = entry;
 
-  if (d.unlocked < index + 1) d.unlocked = index + 1;
+  // 第 1–40 关顺序解锁；第 40 关完成第 2 章后整章开放第 3 章。
+  // 第 3 章起整章开放，只有 20/20 通关才把前沿推进到下一章末尾。
+  var total = config.CHAPTER_SIZE * config.CHAPTER_COUNT;
+  if (index <= 2 * config.CHAPTER_SIZE) {
+    if (index < 2 * config.CHAPTER_SIZE) {
+      if (d.unlocked < index + 1) d.unlocked = index + 1;
+    } else if (this.chapterCompleted(2)) {
+      d.unlocked = Math.max(d.unlocked, 3 * config.CHAPTER_SIZE);
+    }
+  } else {
+    var chapter = Math.floor((index - 1) / config.CHAPTER_SIZE) + 1;
+    if (this.chapterCompleted(chapter)) {
+      var nextEnd = (chapter + 1) * config.CHAPTER_SIZE;
+      if (nextEnd > total) nextEnd = total + 1;
+      d.unlocked = Math.max(d.unlocked, nextEnd);
+    }
+  }
 
   var reward = 0;
   if (firstClear) {

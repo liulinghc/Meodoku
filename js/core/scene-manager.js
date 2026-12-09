@@ -84,7 +84,8 @@ SceneManager.prototype.onTouchEnd = function (x, y, isTap) {
   }
   var top = this.top();
   // 对局页按落子/打叉/冲突播放专门音效，避免再叠一层通用 tap。
-  if (isTap && top && top.sceneName !== 'game' && this.app.audio) {
+  if (isTap && top && top.sceneName !== 'game' && top.sceneName !== 'endless-game' &&
+    this.app.audio) {
     this.app.audio.play('tap');
   }
   if (top && top.onTouchEnd) top.onTouchEnd(x, y, isTap);
@@ -101,6 +102,14 @@ SceneManager.prototype.onHide = function () {
   for (var i = this.stack.length - 1; i >= 0; i--) {
     var s = this.stack[i];
     if (s && s.onHide) s.onHide();
+  }
+};
+
+/** 回前台：自顶向下通知（无尽对局需要暂停并等待玩家点按继续） */
+SceneManager.prototype.onShow = function () {
+  for (var i = this.stack.length - 1; i >= 0; i--) {
+    var s = this.stack[i];
+    if (s && s.onShow) s.onShow();
   }
 };
 

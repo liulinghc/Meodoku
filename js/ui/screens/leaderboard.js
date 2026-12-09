@@ -22,9 +22,13 @@ function LeaderboardScene(app) {
   this.dragging = false;
 }
 
-LeaderboardScene.prototype.enter = function () {
+LeaderboardScene.prototype.enter = function (params) {
+  var p = params || {};
   this.mode = 'checking';
   this.board = 'daily';
+  if (p.source === 'endless') {
+    this.board = p.mode === 'casual' ? 'endlessCasual' : 'endlessTimed';
+  }
   this.busy = false;
   this.settingsOpen = false;
   this.shared = null;
@@ -70,7 +74,9 @@ LeaderboardScene.prototype._config = function (L) {
     selfEnabled: true,
     keys: {
       daily: config.LEADERBOARD_KEY_DAILY,
-      main: config.LEADERBOARD_KEY_MAIN
+      main: config.LEADERBOARD_KEY_MAIN,
+      endlessTimed: config.LEADERBOARD_KEY_ENDLESS_TIMED,
+      endlessCasual: config.LEADERBOARD_KEY_ENDLESS_CASUAL
     },
     topN: config.LEADERBOARD_TOP_N,
     rowH: row.rowH,
@@ -109,8 +115,10 @@ LeaderboardScene.prototype._config = function (L) {
       rankMe: copy.rankMe,
       rankNoDaily: copy.rankNoDaily,
       rankNoMain: copy.rankNoMain,
+      rankNoEndless: copy.rankNoEndless,
       rankDailyScore: copy.rankDailyScore,
       rankMainScore: copy.rankMainScore,
+      rankEndlessScore: copy.rankEndlessScore,
       rankLoading: copy.rankLoading,
       rankEmpty: copy.rankEmpty,
       rankEmptySub: copy.rankEmptySub,
@@ -451,7 +459,9 @@ LeaderboardScene.prototype._renderReady = function (r, L) {
   // 标签：选中品牌色，未选中奶油底
   var tabs = [
     { rect: L.tabs.daily, key: 'daily', label: copy.rankTabDaily },
-    { rect: L.tabs.main, key: 'main', label: copy.rankTabMain }
+    { rect: L.tabs.main, key: 'main', label: copy.rankTabMain },
+    { rect: L.tabs.endlessTimed, key: 'endlessTimed', label: copy.rankTabEndlessTimed },
+    { rect: L.tabs.endlessCasual, key: 'endlessCasual', label: copy.rankTabEndlessCasual }
   ];
   for (var i = 0; i < tabs.length; i++) {
     var t = tabs[i];
@@ -624,6 +634,14 @@ LeaderboardScene.prototype.onTouchEnd = function (x, y, isTap) {
   }
   if (hit.inRect(x, y, L.tabs.main)) {
     this._switchBoard('main');
+    return;
+  }
+  if (hit.inRect(x, y, L.tabs.endlessTimed)) {
+    this._switchBoard('endlessTimed');
+    return;
+  }
+  if (hit.inRect(x, y, L.tabs.endlessCasual)) {
+    this._switchBoard('endlessCasual');
     return;
   }
   if (hit.inRect(x, y, L.bottom.settings)) {

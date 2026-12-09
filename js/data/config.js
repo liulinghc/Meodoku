@@ -10,6 +10,10 @@ module.exports = {
   SAVE_KEY: 'md:save:v1',
   SAVE_BAK_KEY: 'md:save:bak',
   SAVE_SCHEMA: 4,
+  // 主线内容版本：600 关章节制替换旧 300 关顺序制。
+  // 旧档主线 completed/unlocked/lastLevel/resume 不再适用于新题面，
+  // 规范化时重置主线进度，金币/图鉴/每日/签到等侧线数据保留。
+  CONTENT_VERSION: 6,
   SAVE_DEBOUNCE_MS: 800,
 
   INITIAL_COINS: 100,
@@ -39,7 +43,7 @@ module.exports = {
   TAP_HINT_SECONDS_MAX: 10, // 第 10 关无操作多久后提示“点两下”（关卡越往后越放宽）
 
   CHAPTER_SIZE: 20,
-  CHAPTER_COUNT: 15,
+  CHAPTER_COUNT: 30,
 
   // S4 起使用真实解锁链：通关第 N 关才解锁第 N+1 关。
   UNLOCK_ALL: false,
@@ -83,6 +87,7 @@ module.exports = {
     { id: 'clear_50', type: 'clears', target: 50, coins: 100, tickets: 0 },
     { id: 'clear_150', type: 'clears', target: 150, coins: 180, tickets: 1 },
     { id: 'clear_300', type: 'clears', target: 300, coins: 300, tickets: 2 },
+    { id: 'clear_600', type: 'clears', target: 600, coins: 600, tickets: 3 },
     { id: 'perfect_20', type: 'perfects', target: 20, coins: 150, tickets: 1 },
     { id: 'daily_7', type: 'daily', target: 7, coins: 120, tickets: 1 },
     { id: 'signin_7', type: 'signin', target: 7, coins: 100, tickets: 1 },
@@ -130,9 +135,20 @@ module.exports = {
     chestFragments: 1
   },
 
+  // 无尽模式：第 2 章 20/20 后解锁；两种模式共用一套每日题序。
+  // 限时按每层独立倒计时，误放扣时；悠闲不限时，误放 4 次结束。
+  ENDLESS_UNLOCK_CLEARS: 40,
+  ENDLESS_FLOOR_SECONDS: { 6: 90, 7: 120, 8: 150, 9: 180 },
+  ENDLESS_MISTAKE_PENALTY_MS: 5000,
+  ENDLESS_CASUAL_MAX_MISTAKES: 4,
+  ENDLESS_COINS_PER_FLOOR: 6,
+  ENDLESS_DAILY_COIN_CAP: 120,
+
   // S8 好友排行：只用微信托管数据 + 开放数据域，不接后端/云开发
   LEADERBOARD_KEY_DAILY: 'md_daily_v1',
   LEADERBOARD_KEY_MAIN: 'md_main_v1',
+  LEADERBOARD_KEY_ENDLESS_TIMED: 'md_endless_time_v1',
+  LEADERBOARD_KEY_ENDLESS_CASUAL: 'md_endless_casual_v1',
   LEADERBOARD_TOP_N: 10,
   // 排行入口开关；保留悬停能力，遇平台问题可随时改回 false 隐藏入口
   LEADERBOARD_ENTRY_ENABLED: true,

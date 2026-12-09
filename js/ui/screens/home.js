@@ -73,10 +73,16 @@ HomeScene.prototype.onTouchCancel = function () {
   this.parTY = 0;
 };
 
+HomeScene.prototype._layout = function () {
+  return this.app.layout.home({
+    endless: !!(this.app.endless && this.app.endless.unlocked())
+  });
+};
+
 HomeScene.prototype.render = function (r) {
   var app = this.app;
   var th = app.theme;
-  var L = app.layout.home();
+  var L = this._layout();
   var progress = app.progress;
   this.L = L;
 
@@ -87,9 +93,52 @@ HomeScene.prototype.render = function (r) {
   this._renderTitle(r);
   this._renderCat(r);
   this._renderCta(r, progress);
+  this._renderEndless(r);
   this._renderCards(r);
   this._renderFooter(r, progress);
   r.ctx.globalAlpha = 1;
+};
+
+/** 无尽模式横幅：第 2 章 20/20 后出现，只做入口，不直接开局 */
+HomeScene.prototype._renderEndless = function (r) {
+  var b = this.L.endless;
+  if (!b) return;
+  var app = this.app;
+  var th = app.theme;
+  var s = app.layout.s;
+  var st = this._intro(INTRO.cards);
+  if (st.a <= 0) return;
+
+  r.ctx.save();
+  r.ctx.globalAlpha = st.a;
+  r.ctx.translate(0, st.dy);
+
+  draw.softShadow(r, b.x, b.y, b.w, b.h, b.h / 2);
+  r.roundRect(b.x, b.y, b.w, b.h, b.h / 2, th.color.card);
+  r.strokeRoundRect(b.x, b.y, b.w, b.h, b.h / 2,
+    draw.alpha(th.color.brand, 0.22), 1 * s);
+
+  var iconR = b.h * 0.32;
+  var iconCX = b.x + 12 * s + iconR;
+  var cy = b.y + b.h / 2;
+  r.circle(iconCX, cy, iconR, th.color.brandSoft);
+  draw.iconTrophy(r, iconCX, cy, iconR * 1.15, th.color.cta);
+
+  r.text(copy.homeEndless, b.x + 12 * s + iconR * 2 + 10 * s, cy - 8 * s, {
+    size: th.font.body,
+    weight: '800',
+    color: th.color.text
+  });
+  r.text(copy.homeEndlessSub, b.x + 12 * s + iconR * 2 + 10 * s, cy + 10 * s, {
+    size: th.font.micro,
+    color: th.color.textSoft,
+    maxWidth: b.w - iconR * 2 - 54 * s
+  });
+
+  var ax = b.x + b.w - 20 * s;
+  r.line(ax - 3 * s, cy - 5 * s, ax + 2 * s, cy, th.color.textSoft, 2 * s);
+  r.line(ax + 2 * s, cy, ax - 3 * s, cy + 5 * s, th.color.textSoft, 2 * s);
+  r.ctx.restore();
 };
 
 /** 背景：两团低饱和色块 + 手账式脚印/星星，位置全部来自 layout.home().deco */
@@ -405,10 +454,14 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
   this.parTY = 0;
   if (!isTap) return;
   var app = this.app;
-  var L = this.L || app.layout.home();
+  var L = this.L || this._layout();
 
   if (hit.inRect(x, y, L.cta)) {
     app.sm.push('levelmap');
+    return;
+  }
+  if (L.endless && hit.inRect(x, y, L.endless)) {
+    app.sm.push('endless');
     return;
   }
   if (hit.inRect(x, y, L.gear.hit)) {

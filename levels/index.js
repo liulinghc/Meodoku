@@ -12,7 +12,8 @@
 var config = require('../js/data/config');
 
 var PACKS = [
-  require('./pack-001')
+  require('./pack-001'),
+  require('./pack-002')
 ];
 
 var LIST = [];

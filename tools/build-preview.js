@@ -9,10 +9,11 @@
  *   node tools/build-preview.js
  *   open preview/index.html
  *   # 也可直接指定场景：preview/index.html?scene=map | ?scene=game&level=12
- *   # 大棋盘/后期关卡：?scene=game&level=300&unlock=1（仅预览放开解锁）
+ *   # 大棋盘/后期关卡：?scene=game&level=376&unlock=1（首个 9×9，仅预览放开解锁）
  *   # 对局演示：&demo=marks | conflict | solve | win
  *   # 玩法说明：?scene=guide；子页面：?scene=daily | checkin | album | achievements | shop | settings | privacy
- *   # 好友排行：?scene=leaderboard（说明页）| &demo=list / main / settings（演示好友榜/设置）
+ *   # 好友排行：?scene=leaderboard（说明页）| &demo=list / main / timed / casual / settings
+ *   # 无尽模式：?scene=endless（大厅，可加 &mode=casual）| ?scene=endless-result（结算演示）
  *
  * 注意：这是近似环境（尺寸固定 375×812、DPR=2），
  * 最终效果以微信开发者工具/真机为准。
@@ -40,6 +41,7 @@ function collect() {
   walk('js', files);
   files.push('levels/index.js');
   files.push('levels/pack-001.js');
+  files.push('levels/pack-002.js');
   files.push('levels/daily-365.js');
   // 预览把开放数据域也打进 bundle，用同一套排序/绘制检查好友榜真实效果
   walk('openDataContext', files);
@@ -123,7 +125,9 @@ var RUNTIME = String.raw`
   // 演示用的“自己的托管数据”；开启排行后会被真实存档成绩覆盖
   var hosted = {
     md_daily_v1: JSON.stringify({ date: previewToday(), timeMs: 65500, paws: 2, v: 1 }),
-    md_main_v1: JSON.stringify({ cleared: 35, total: 300, v: 1 })
+    md_main_v1: JSON.stringify({ cleared: 35, total: 600, v: 1 }),
+    md_endless_time_v1: JSON.stringify({ date: previewToday(), floors: 12, timeMs: 251000, v: 1 }),
+    md_endless_casual_v1: JSON.stringify({ date: previewToday(), floors: 9, timeMs: 388000, v: 1 })
   };
 
   function previewToday() {
@@ -144,32 +148,44 @@ var RUNTIME = String.raw`
       { openid: 'f_yun', nickname: '云朵', avatarUrl: '',
         KVDataList: [
           previewKV('md_daily_v1', { date: today, timeMs: 58200, paws: 3 }),
-          previewKV('md_main_v1', { cleared: 48, total: 300 })
+          previewKV('md_main_v1', { cleared: 148, total: 600 }),
+          previewKV('md_endless_time_v1', { date: today, floors: 15, timeMs: 318000 }),
+          previewKV('md_endless_casual_v1', { date: today, floors: 11, timeMs: 402000 })
         ] },
       { openid: 'f_tang', nickname: '糖糖', avatarUrl: '',
         KVDataList: [
           previewKV('md_daily_v1', { date: today, timeMs: 61700, paws: 2 }),
-          previewKV('md_main_v1', { cleared: 72, total: 300 })
+          previewKV('md_main_v1', { cleared: 240, total: 600 }),
+          previewKV('md_endless_time_v1', { date: today, floors: 18, timeMs: 366000 }),
+          previewKV('md_endless_casual_v1', { date: today, floors: 14, timeMs: 512000 })
         ] },
       { openid: 'f_mian', nickname: '棉花', avatarUrl: '',
         KVDataList: [
           previewKV('md_daily_v1', { date: today, timeMs: 74400, paws: 1 }),
-          previewKV('md_main_v1', { cleared: 31, total: 300 })
+          previewKV('md_main_v1', { cleared: 95, total: 600 }),
+          previewKV('md_endless_time_v1', { date: today, floors: 10, timeMs: 224000 }),
+          previewKV('md_endless_casual_v1', { date: today, floors: 8, timeMs: 351000 })
         ] },
       { openid: 'f_juzi', nickname: '橘子汽水', avatarUrl: '',
         KVDataList: [
           previewKV('md_daily_v1', { date: '2000-01-01', timeMs: 30000, paws: 3 }),
-          previewKV('md_main_v1', { cleared: 120, total: 300 })
+          previewKV('md_main_v1', { cleared: 420, total: 600 }),
+          previewKV('md_endless_time_v1', { date: '2000-01-01', floors: 21, timeMs: 430000 }),
+          previewKV('md_endless_casual_v1', { date: '2000-01-01', floors: 17, timeMs: 588000 })
         ] },
       { openid: 'f_budian', nickname: '布丁', avatarUrl: '',
         KVDataList: [
           previewKV('md_daily_v1', { date: today, timeMs: 68900, paws: 3 }),
-          previewKV('md_main_v1', { cleared: 72, total: 300 })
+          previewKV('md_main_v1', { cleared: 240, total: 600 }),
+          previewKV('md_endless_time_v1', { date: today, floors: 13, timeMs: 287000 }),
+          previewKV('md_endless_casual_v1', { date: today, floors: 12, timeMs: 421000 })
         ] },
       { openid: 'f_sesame', nickname: '芝麻', avatarUrl: '',
         KVDataList: [
           previewKV('md_daily_v1', { date: today, timeMs: 92000, paws: 2 }),
-          previewKV('md_main_v1', { cleared: 8, total: 300 })
+          previewKV('md_main_v1', { cleared: 46, total: 600 }),
+          previewKV('md_endless_time_v1', { date: today, floors: 6, timeMs: 141000 }),
+          previewKV('md_endless_casual_v1', { date: today, floors: 7, timeMs: 299000 })
         ] }
     ];
   }
@@ -397,8 +413,8 @@ var RUNTIME = String.raw`
       }
       app.save.data.collection.equipped = catList[0].id;
     }
-    // 排行预览：list/main/settings 直接进入已开启状态，并用演示成绩保住“我”这一行
-    if (scene === 'leaderboard' && /^(list|main|settings)$/.test(q.get('demo') || '')) {
+    // 排行预览：list/main/timed/casual/settings 直接进入已开启状态，并用演示成绩保住“我”这一行
+    if (scene === 'leaderboard' && /^(list|main|timed|casual|settings)$/.test(q.get('demo') || '')) {
       app.save.data.settings.leaderboardOptIn = true;
       app.leaderboard.syncAll = function (cb) { if (cb) cb(true); };
     }
@@ -407,8 +423,34 @@ var RUNTIME = String.raw`
       var rankScene = app.sm.top();
       if (rankScene && rankScene.sceneName === 'leaderboard') {
         if (q.get('demo') === 'main') rankScene._switchBoard('main');
+        if (q.get('demo') === 'timed') rankScene._switchBoard('endlessTimed');
+        if (q.get('demo') === 'casual') rankScene._switchBoard('endlessCasual');
         if (q.get('demo') === 'settings') rankScene._openSettingsPanel();
       }
+    }
+  } else if (app && /^(endless|endless-result)$/.test(scene || '')) {
+    // 无尽预览：先补满第 2 章并推进解锁前沿，不触发奖励与成就
+    var ed = app.save.data;
+    for (var ei = 1; ei <= 40; ei++) {
+      if (!ed.completed[ei]) {
+        ed.completed[ei] = { at: Date.now(), tries: 1, paws: 2, bestTimeMs: 45000 };
+      }
+    }
+    ed.unlocked = Math.max(ed.unlocked, 60);
+    var emode = q.get('mode') === 'casual' ? 'casual' : 'timed';
+    app.sm.push('endless', { mode: emode });
+    if (scene === 'endless-result') {
+      app.sm.push('endless-result', {
+        mode: emode,
+        floors: 12,
+        timeMs: 251000,
+        coins: 72,
+        reason: 'timeout',
+        newBest: true,
+        best: { floors: 12, timeMs: 251000 }
+      });
+      // 预览专用：推进入场动画，截图直接看到成绩卡/最佳卡/按钮
+      for (var ef = 0; ef < 20; ef++) app.frame(0.1);
     }
   } else if (app && scene === 'game') {
     var level = parseInt(q.get('level') || '1', 10);

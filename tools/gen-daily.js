@@ -10,7 +10,7 @@
  * 每道题用与正式关卡相同的人类技巧求解器重算 t/d/b，
  * 保证每日挑战显示的档位与真实推演难度一致。
  *
- * 每道题都必须唯一解，且与正式 300 关、池内其他题布局签名去重。
+ * 每道题都必须唯一解，且与正式 600 关（两个包）、池内其他题布局签名去重。
  *
  * 用法：
  *   node tools/gen-daily.js           重评并写入
@@ -24,21 +24,27 @@ var diff = require('../js/domain/difficulty');
 var ROOT = path.resolve(__dirname, '..');
 var JSON_OUT = path.join(ROOT, 'levels', 'daily-365.json');
 var JS_OUT = path.join(ROOT, 'levels', 'daily-365.js');
-var MAIN_PACK = path.join(ROOT, 'levels', 'pack-001.json');
+var MAIN_PACKS = [
+  path.join(ROOT, 'levels', 'pack-001.json'),
+  path.join(ROOT, 'levels', 'pack-002.json')
+];
 
 var T3_TOTAL = 312;
 var T4_TOTAL = 53;
 
 function loadMainSignatures() {
-  if (!fs.existsSync(MAIN_PACK)) {
-    throw new Error('缺少 levels/pack-001.json，无法与正式包去重');
-  }
-  var pack = JSON.parse(fs.readFileSync(MAIN_PACK, 'utf8'));
   var seen = {};
-  for (var i = 0; i < pack.levels.length; i++) {
-    var lv = pack.levels[i];
-    var region = gen.decodeRegionString(lv.r, lv.n);
-    seen[diff.canonicalSignature(lv.n, region)] = lv.id;
+  for (var p = 0; p < MAIN_PACKS.length; p++) {
+    var file = MAIN_PACKS[p];
+    if (!fs.existsSync(file)) {
+      throw new Error('缺少 ' + path.relative(ROOT, file) + '，无法与正式包去重');
+    }
+    var pack = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (var i = 0; i < pack.levels.length; i++) {
+      var lv = pack.levels[i];
+      var region = gen.decodeRegionString(lv.r, lv.n);
+      seen[diff.canonicalSignature(lv.n, region)] = lv.id;
+    }
   }
   return seen;
 }

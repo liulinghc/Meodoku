@@ -126,7 +126,7 @@ Share.prototype.resultContext = function (info) {
   var level = levels.get(index);
   var paws = info.paws || 1;
 
-  if (index > 0 && index % config.CHAPTER_SIZE === 0) {
+  if (index > 0 && info.chapterCompleted) {
     var range = levels.chapterRange(chapter);
     return {
       kind: 'chapter',

@@ -149,6 +149,10 @@ function drawRow(ctx, cfg, row, y, onReady) {
   var scoreColor = row.isSelf ? colors.cta : colors.text;
   if (cfg.board === 'main') {
     scoreText = row.score ? fmt(copy.rankMainScore, [row.score.cleared]) : copy.rankNoMain;
+  } else if (cfg.board === 'endlessTimed' || cfg.board === 'endlessCasual') {
+    scoreText = row.score ?
+      fmt(copy.rankEndlessScore, [row.score.floors, core.formatTime(row.score.timeMs)]) :
+      copy.rankNoEndless;
   } else {
     scoreText = row.score ?
       fmt(copy.rankDailyScore, [core.formatTime(row.score.timeMs), row.score.paws]) :

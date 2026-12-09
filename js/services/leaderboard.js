@@ -4,7 +4,8 @@
  * 规则：
  * - 默认关闭；只有用户主动开启并授权 scope.WxFriendInteraction 后才上传。
  * - 今日榜只上传当天首次通关的用时与猫爪；主线榜只上传首次通关数。
- * - 两个托管 key（md_daily_v1 / md_main_v1），不占用存档 schema，不加新 key。
+ * - 无尽双榜只上传当天最佳层数与用时；日期不匹配的记录不上传。
+ * - 四个托管 key（今日/主线/限时无尽/悠闲无尽），不占用存档 schema。
  * - 关闭/删除只删除微信托管成绩，不重置任何本地进度。
  * - 排行榜不设奖励，不上报任何昵称、头像或本地存档内容。
  */
@@ -14,11 +15,17 @@ var settings = require('./settings');
 var platform = require('../platform/leaderboard');
 var levels = require('./levels');
 
-var KEYS = [config.LEADERBOARD_KEY_DAILY, config.LEADERBOARD_KEY_MAIN];
+var KEYS = [
+  config.LEADERBOARD_KEY_DAILY,
+  config.LEADERBOARD_KEY_MAIN,
+  config.LEADERBOARD_KEY_ENDLESS_TIMED,
+  config.LEADERBOARD_KEY_ENDLESS_CASUAL
+];
 
-function Leaderboard(progress, daily) {
+function Leaderboard(progress, daily, endless) {
   this.progress = progress;
   this.daily = daily;
+  this.endless = endless || null;
   this.save = progress.save;
   // 托管数据操作串行执行：避免“关闭删除”与在途上传竞态，
   // 防止用户关闭后旧请求又把成绩写回去
@@ -143,6 +150,24 @@ Leaderboard.prototype.mainValue = function () {
   });
 };
 
+/** 无尽成绩值：只取当天记录，跨零点后不补传昨天的成绩 */
+Leaderboard.prototype.endlessValue = function (mode) {
+  if (!this.endless) return null;
+  var rec = this.endless.todayValue(mode);
+  if (!rec) return null;
+  return JSON.stringify({
+    wxgame: {
+      score: rec.floors,
+      update_time: Math.floor(clock.now() / 1000)
+    },
+    floors: rec.floors,
+    timeMs: rec.timeMs,
+    date: rec.date,
+    mode: mode === 'casual' ? 'casual' : 'timed',
+    v: 1
+  });
+};
+
 /** 开启时清掉待删除标记，避免旧的删除重试把新成绩删掉 */
 Leaderboard.prototype.enable = function () {
   settings.set(this.save, 'leaderboardOptIn', true);
@@ -193,7 +218,19 @@ Leaderboard.prototype.submitMain = function (cb) {
   return true;
 };
 
-/** 补传当前两项成绩：主线始终有值，今日榜仅在当天已通关时有值 */
+/** 无尽挑战结束上报当天最佳；未开启或当天无成绩时静默跳过 */
+Leaderboard.prototype.submitEndless = function (mode, cb) {
+  cb = cb || function () {};
+  if (!this.enabled()) { cb(false); return false; }
+  var value = this.endlessValue(mode);
+  if (!value) { cb(false); return false; }
+  var key = mode === 'casual' ?
+    config.LEADERBOARD_KEY_ENDLESS_CASUAL : config.LEADERBOARD_KEY_ENDLESS_TIMED;
+  this._write([{ key: key, value: value }], cb);
+  return true;
+};
+
+/** 补传当前全部成绩；只有当天真实有记录的项目才会上传 */
 Leaderboard.prototype.syncAll = function (cb) {
   cb = cb || function () {};
   if (!this.enabled()) { cb(false); return false; }
@@ -206,6 +243,14 @@ Leaderboard.prototype.syncAll = function (cb) {
   var dailyValue = this.dailyValue(today);
   if (dailyValue) {
     items.push({ key: config.LEADERBOARD_KEY_DAILY, value: dailyValue });
+  }
+  var timed = this.endlessValue('timed');
+  if (timed) {
+    items.push({ key: config.LEADERBOARD_KEY_ENDLESS_TIMED, value: timed });
+  }
+  var casual = this.endlessValue('casual');
+  if (casual) {
+    items.push({ key: config.LEADERBOARD_KEY_ENDLESS_CASUAL, value: casual });
   }
   this._write(items, cb);
   return true;

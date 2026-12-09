@@ -5,12 +5,21 @@
  * - 不依赖 wx、绘制或主域任何模块；开放数据域不能 require 主域代码。
  * - 只解析微信托管数据（KVDataList），不读写本地存档。
  * - 今日榜只认与请求日期相同的记录；主线榜认首次通关数。
- * - 名次为并列名次：今日榜同用时同爪数并列，主线榜同通关数并列。
+ * - 无尽双榜只认当天记录：层数多者靠前，同层数用时短者靠前。
+ * - 名次为并列名次：今日榜同用时同爪数并列，主线榜同通关数并列，
+ *   无尽同层数同用时并列。
  */
 
 var DAILY_KEY = 'md_daily_v1';
 var MAIN_KEY = 'md_main_v1';
+var ENDLESS_TIMED_KEY = 'md_endless_time_v1';
+var ENDLESS_CASUAL_KEY = 'md_endless_casual_v1';
 var DAY_MS = 24 * 3600 * 1000;
+var ENDLESS_MAX_MS = 7 * DAY_MS;
+
+function isEndless(board) {
+  return board === 'endlessTimed' || board === 'endlessCasual';
+}
 
 function toInt(v) {
   if (typeof v !== 'number' || !isFinite(v)) return null;
@@ -64,6 +73,16 @@ function parseMain(raw) {
   return { cleared: cleared };
 }
 
+function parseEndless(raw, today) {
+  var o = decode(raw);
+  if (!o || o.date !== today) return null;
+  var floors = toInt(o.floors);
+  if (floors === null || floors < 1 || floors > 9999) return null;
+  var timeMs = toInt(o.timeMs);
+  if (timeMs === null || timeMs < 0 || timeMs > ENDLESS_MAX_MS) return null;
+  return { floors: floors, timeMs: timeMs };
+}
+
 /**
  * 好友托管数据 → 统一条目。
  * 官方 UserGameData 字段为 avatarUrl/nickname/openid/KVDataList；
@@ -80,6 +99,8 @@ function parseUser(user, today) {
     avatarUrl: toStr(user.avatarUrl),
     daily: parseDaily(map[DAILY_KEY], today),
     main: parseMain(map[MAIN_KEY]),
+    endlessTimed: parseEndless(map[ENDLESS_TIMED_KEY], today),
+    endlessCasual: parseEndless(map[ENDLESS_CASUAL_KEY], today),
     isSelf: false
   };
 }
@@ -111,6 +132,8 @@ function buildBoard(friends, selfKV, selfInfo, today) {
       avatarUrl: '',
       daily: null,
       main: null,
+      endlessTimed: null,
+      endlessCasual: null,
       isSelf: true
     };
     if (byId[self.openId]) self = byId[self.openId];
@@ -131,6 +154,8 @@ function buildBoard(friends, selfKV, selfInfo, today) {
     var own = kvMap(selfKV.KVDataList || selfKV.kvDataList);
     self.daily = parseDaily(own[DAILY_KEY], today);
     self.main = parseMain(own[MAIN_KEY]);
+    self.endlessTimed = parseEndless(own[ENDLESS_TIMED_KEY], today);
+    self.endlessCasual = parseEndless(own[ENDLESS_CASUAL_KEY], today);
   }
 
   for (var j = 0; j < list.length; j++) {
@@ -142,7 +167,10 @@ function buildBoard(friends, selfKV, selfInfo, today) {
 }
 
 function scoreOf(entry, board) {
-  return board === 'main' ? entry.main : entry.daily;
+  if (board === 'main') return entry.main;
+  if (board === 'endlessTimed') return entry.endlessTimed;
+  if (board === 'endlessCasual') return entry.endlessCasual;
+  return entry.daily;
 }
 
 function sortRows(rows, board) {
@@ -153,6 +181,11 @@ function sortRows(rows, board) {
       }
       return a.entry.openId < b.entry.openId ? -1 : (a.entry.openId > b.entry.openId ? 1 : 0);
     }
+    if (isEndless(board)) {
+      if (b.score.floors !== a.score.floors) return b.score.floors - a.score.floors;
+      if (a.score.timeMs !== b.score.timeMs) return a.score.timeMs - b.score.timeMs;
+      return a.entry.openId < b.entry.openId ? -1 : (a.entry.openId > b.entry.openId ? 1 : 0);
+    }
     if (a.score.timeMs !== b.score.timeMs) return a.score.timeMs - b.score.timeMs;
     if (b.score.paws !== a.score.paws) return b.score.paws - a.score.paws;
     return a.entry.openId < b.entry.openId ? -1 : (a.entry.openId > b.entry.openId ? 1 : 0);
@@ -161,6 +194,7 @@ function sortRows(rows, board) {
 
 function tieKey(score, board) {
   if (board === 'main') return String(score.cleared);
+  if (isEndless(board)) return score.floors + ':' + score.timeMs;
   return score.timeMs + ':' + score.paws;
 }
 
@@ -232,10 +266,13 @@ function formatTime(ms) {
 module.exports = {
   DAILY_KEY: DAILY_KEY,
   MAIN_KEY: MAIN_KEY,
+  ENDLESS_TIMED_KEY: ENDLESS_TIMED_KEY,
+  ENDLESS_CASUAL_KEY: ENDLESS_CASUAL_KEY,
   decode: decode,
   kvMap: kvMap,
   parseDaily: parseDaily,
   parseMain: parseMain,
+  parseEndless: parseEndless,
   parseUser: parseUser,
   buildBoard: buildBoard,
   buildRanking: buildRanking,

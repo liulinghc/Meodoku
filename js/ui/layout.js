@@ -154,11 +154,12 @@ Layout.prototype.game = function (n) {
 
 /* ---------------- 首页 ---------------- */
 
-Layout.prototype.home = function () {
+Layout.prototype.home = function (opts) {
   var s = this.s;
   var w = this.w;
   var h = this.h;
   var margin = 16 * s;
+  var endlessOn = !!(opts && opts.endless);
 
   var topY = this.topInset();
   var topH = 44 * s;
@@ -180,8 +181,14 @@ Layout.prototype.home = function () {
   var ctaY = Math.max(h * 0.60, catTagY + tagH + 18 * s);
   var ctaH = 54 * s;
 
-  var cardsY = ctaY + ctaH + 18 * s;
-  var cardH = 82 * s;
+  // 无尽横幅只在第 2 章 20/20 后出现，插在主按钮与三宫格之间。
+  // 矮屏同步缩小横幅与功能卡高度，避免把三宫格推到页脚外。
+  var endlessH = (h < 700 ? 44 : 48) * s;
+  var endlessY = ctaY + ctaH + 12 * s;
+  var cardsY = endlessOn ?
+    endlessY + endlessH + (h < 700 ? 8 : 12) * s :
+    ctaY + ctaH + 18 * s;
+  var cardH = (endlessOn && h < 700 ? 74 : 82) * s;
   var gap = 10 * s;
   var cardW = (w - 2 * margin - 2 * gap) / 3;
 
@@ -224,6 +231,12 @@ Layout.prototype.home = function () {
     cat: { cx: w / 2, cy: catCY, size: catSize },
     catTag: { x: (w - tagW) / 2, y: catTagY, w: tagW, h: tagH },
     cta: { x: 24 * s, y: ctaY, w: w - 48 * s, h: ctaH },
+    endless: endlessOn ? {
+      x: margin,
+      y: endlessY,
+      w: w - 2 * margin,
+      h: endlessH
+    } : null,
     cards: [
       { key: 'daily', x: margin, y: cardsY, w: cardW, h: cardH },
       { key: 'album', x: margin + cardW + gap, y: cardsY, w: cardW, h: cardH },
@@ -661,12 +674,15 @@ Layout.prototype.leaderboard = function () {
 
   var tabsH = 36 * s;
   var tabsY = p.contentY;
-  var tabGap = 6 * s;
-  var tabW = (w - tabGap) / 2;
+  var tabGap = 5 * s;
+  var tabW = (w - tabGap * 3) / 4;
+  var tabX = function (i) { return margin + i * (tabW + tabGap); };
   var tabs = {
     x: margin, y: tabsY, w: w, h: tabsH, gap: tabGap, tabW: tabW,
-    daily: { x: margin, y: tabsY, w: tabW, h: tabsH },
-    main: { x: margin + tabW + tabGap, y: tabsY, w: tabW, h: tabsH }
+    daily: { x: tabX(0), y: tabsY, w: tabW, h: tabsH },
+    main: { x: tabX(1), y: tabsY, w: tabW, h: tabsH },
+    endlessTimed: { x: tabX(2), y: tabsY, w: tabW, h: tabsH },
+    endlessCasual: { x: tabX(3), y: tabsY, w: tabW, h: tabsH }
   };
 
   var bottomH = 32 * s;
@@ -873,6 +889,137 @@ Layout.prototype.page = function () {
     back: { cx: margin + 22 * s, cy: topY + topH / 2, r: 22 * s },
     contentY: topY + topH + 12 * s,
     bottom: this.h - this.safeBottom - 12 * s
+  };
+};
+
+/* ---------------- 无尽模式 ---------------- */
+
+/** 无尽大厅：模式卡 + 规则说明 + 开始按钮 */
+Layout.prototype.endless = function () {
+  var p = this.page();
+  var s = p.s;
+  var w = p.w - 2 * p.margin;
+  var gap = 12 * s;
+  var ctaH = 54 * s;
+  var ctaY = p.bottom - ctaH;
+
+  var heroH = 120 * s;
+  var modesH = 96 * s;
+  var rulesH = 108 * s;
+  var clusterH = heroH + gap + modesH + gap + rulesH;
+  var top = p.contentY + Math.max(0, (ctaY - 16 * s - p.contentY - clusterH) / 2);
+
+  var heroY = top;
+  var modesY = heroY + heroH + gap;
+  var rulesY = modesY + modesH + gap;
+  var modeGap = 10 * s;
+  var modeW = (w - modeGap) / 2;
+
+  return {
+    s: s,
+    w: p.w,
+    h: p.h,
+    margin: p.margin,
+    topBar: p.topBar,
+    back: p.back,
+    titleY: p.topBar.y + p.topBar.h / 2,
+    rank: { cx: p.w - p.margin - 22 * s, cy: p.topBar.y + p.topBar.h / 2, r: 22 * s },
+    hero: {
+      x: p.margin, y: heroY, w: w, h: heroH,
+      icon: { cx: p.margin + 42 * s, cy: heroY + 44 * s, r: 24 * s },
+      titleX: p.margin + 80 * s,
+      titleY: heroY + 36 * s,
+      subX: p.margin + 80 * s,
+      subY: heroY + 60 * s,
+      bestLabelX: p.margin + 18 * s,
+      bestValueX: p.margin + 18 * s,
+      bestLabelY: heroY + 88 * s,
+      bestValueY: heroY + 106 * s,
+      todayLabelX: p.margin + w - 18 * s,
+      todayLabelY: heroY + 88 * s,
+      todayValueY: heroY + 106 * s
+    },
+    modes: {
+      timed: { x: p.margin, y: modesY, w: modeW, h: modesH },
+      casual: { x: p.margin + modeW + modeGap, y: modesY, w: modeW, h: modesH }
+    },
+    rules: {
+      x: p.margin, y: rulesY, w: w, h: rulesH,
+      lineX: p.margin + 18 * s,
+      lineY: rulesY + 26 * s,
+      lineH: 22 * s,
+      lineW: w - 36 * s
+    },
+    cta: { x: 24 * s, y: ctaY, w: p.w - 48 * s, h: ctaH }
+  };
+};
+
+/** 无尽对局：沿用主线棋盘布局，只把底部工具换成撤销/结束两枚 */
+Layout.prototype.endlessGame = function (n) {
+  var g = this.game(n);
+  var s = this.s;
+  var margin = g.margin;
+  var gap = 8 * s;
+  var w = (this.w - 2 * margin - gap) / 2;
+  var h = g.tools[0].h;
+  var y = g.tools[0].y;
+
+  function tool(key, x) {
+    return {
+      key: key,
+      x: x, y: y, w: w, h: h,
+      capsule: { x: x, y: y, w: w, h: h },
+      cx: x + w / 2, cy: y + h / 2, r: h / 2
+    };
+  }
+
+  g.tools = [tool('undo', margin), tool('quit', margin + w + gap)];
+  g.endless = {
+    undo: g.tools[0],
+    quit: g.tools[1]
+  };
+  return g;
+};
+
+/** 无尽结算：成绩卡 + 再来一局 / 返回无尽 */
+Layout.prototype.endlessResult = function () {
+  var p = this.page();
+  var s = p.s;
+  var w = p.w - 2 * p.margin;
+  var primaryH = 50 * s;
+  var secondaryH = 42 * s;
+  var btnGap = 10 * s;
+  var primaryY = p.bottom - primaryH;
+  var secondaryY = primaryY - btnGap - secondaryH;
+
+  var catY = p.contentY + 36 * s;
+  var titleY = p.contentY + 86 * s;
+  var subY = p.contentY + 112 * s;
+  var cardY = p.contentY + 132 * s;
+  var cardH = 82 * s;
+  var bestY = cardY + cardH + 10 * s;
+  var bestH = 48 * s;
+
+  return {
+    s: s,
+    w: p.w,
+    h: p.h,
+    margin: p.margin,
+    topBar: p.topBar,
+    back: p.back,
+    titleY: p.topBar.y + p.topBar.h / 2,
+    rank: { cx: p.w - p.margin - 22 * s, cy: p.topBar.y + p.topBar.h / 2, r: 22 * s },
+    cat: { cx: p.w / 2, cy: catY, size: 58 * s },
+    headTitleY: titleY,
+    headSubY: subY,
+    stats: {
+      x: p.margin, y: cardY, w: w, h: cardH,
+      colW: w / 3
+    },
+    best: { x: p.margin, y: bestY, w: w, h: bestH },
+    newBest: { cx: p.w / 2, cy: bestY - 2 * s },
+    primary: { x: 24 * s, y: primaryY, w: p.w - 48 * s, h: primaryH },
+    secondary: { x: 24 * s, y: secondaryY, w: p.w - 48 * s, h: secondaryH }
   };
 };
 
