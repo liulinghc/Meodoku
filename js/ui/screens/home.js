@@ -6,7 +6,6 @@ var copy = require('../../data/copy');
 var config = require('../../data/config');
 var cats = require('../../data/cats');
 var hit = require('../hit');
-var clock = require('../../core/clock');
 var format = require('../../core/format');
 
 // 首页入场编排：标题落下 → 舞台弹出 → 主按钮升起 → 三宫格错峰
@@ -15,7 +14,6 @@ var INTRO = { title: 0, stage: 0.12, cta: 0.26, cards: 0.38, step: 0.06, dur: 0.
 function HomeScene(app) {
   this.app = app;
   this.t = 0;
-  this.taps = [];
   this.parX = 0;
   this.parY = 0;
   this.parTX = 0;
@@ -24,7 +22,6 @@ function HomeScene(app) {
 
 HomeScene.prototype.enter = function () {
   this.t = 0;
-  this.taps = [];
   this.parX = 0;
   this.parY = 0;
   this.parTX = 0;
@@ -444,26 +441,6 @@ HomeScene.prototype.onTouchEnd = function (x, y, isTap) {
       app.sm.push(scenes[i]);
       return;
     }
-  }
-
-  // 版本号连点 5 次切换调试浮层
-  if (y > L.footerY - 26 * this.app.layout.s) {
-    this._tapVersion();
-  }
-};
-
-HomeScene.prototype._tapVersion = function () {
-  var now = clock.now();
-  var arr = [];
-  for (var i = 0; i < this.taps.length; i++) {
-    if (now - this.taps[i] < 2500) arr.push(this.taps[i]);
-  }
-  arr.push(now);
-  this.taps = arr;
-  if (arr.length >= 5) {
-    this.taps = [];
-    this.app.debug.toggle();
-    this.app.toast.show(this.app.debug.on ? copy.toastDebugOn : copy.toastDebugOff);
   }
 };
 

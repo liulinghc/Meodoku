@@ -11,7 +11,6 @@ var BASE = {
     border: '#E9DDD1',
     text: '#6E4A42',          // 暖棕主文字，对比度仍 ≥ 7:1
     textSoft: '#9C867C',
-    debugText: '#9BE3C8',     // 调试浮层浅薄荷字，压在深色半透明底上
     textOnColor: '#FFFFFF',
     brand: '#7FCEEA',
     brandSoft: '#E2F5FC',

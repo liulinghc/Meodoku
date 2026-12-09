@@ -84,7 +84,6 @@ var adLog = {
 function FakeCtx() {
   this.ops = 0;
   this.texts = [];
-  this.textColors = [];
   this.strokes = [];
   this.images = [];
 }
@@ -97,7 +96,6 @@ function FakeCtx() {
 FakeCtx.prototype.clearRect = function () {
   this.ops++;
   this.texts.length = 0;
-  this.textColors.length = 0;
   this.strokes.length = 0;
   this.images.length = 0;
 };
@@ -108,7 +106,6 @@ FakeCtx.prototype.stroke = function () {
 FakeCtx.prototype.fillText = function (s) {
   this.ops++;
   this.texts.push(String(s));
-  this.textColors.push(this.fillStyle);
 };
 FakeCtx.prototype.measureText = function (s) { return { width: String(s).length * 8 }; };
 FakeCtx.prototype.drawImage = function (img, x, y, w, h) {
@@ -2311,15 +2308,6 @@ tap(mapL.back.cx, mapL.back.cy);
 frames(app, 2);
 check('地图 → 首页', sceneName(app) === 'home');
 
-var HL = app.layout.home();
-for (var t = 0; t < 5; t++) tap(app.env.width / 2, HL.footerY - 4);
-check('连点版本号开启调试浮层', app.debug.on === true);
-frames(app, 5);
-check('调试浮层文字使用主题令牌',
-  app.renderer.ctx.textColors.indexOf(app.theme.color.debugText) >= 0,
-  'colors=' + app.renderer.ctx.textColors.slice(0, 6).join(','));
-app.debug.setEnabled(false);
-
 /* ---------------- 7b. S5 页面流程 ---------------- */
 
 console.log('[7b] S5 页面流程（签到 / 每日 / 图鉴 / 成就 / 商店）');
@@ -3643,7 +3631,7 @@ check('主域配置与开放数据域使用同一组托管 key',
   configUI.LEADERBOARD_KEY_DAILY === rankCore.DAILY_KEY &&
   configUI.LEADERBOARD_KEY_MAIN === rankCore.MAIN_KEY);
 check('好友排行配置与开放数据域声明',
-  configUI.VERSION === '0.9.3' &&
+  configUI.VERSION === '1.1.2' &&
   configUI.STAGE === 'S8' &&
   configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
   configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&

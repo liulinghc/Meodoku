@@ -6,7 +6,6 @@ var DEFAULTS = {
   sound: true,
   reduceMotion: false,
   leftHand: false,
-  debug: false,
   // 好友排行默认关闭；pendingDelete 只在关闭后删除失败时置位，用于下次重试
   leaderboardOptIn: false,
   leaderboardPendingDelete: false

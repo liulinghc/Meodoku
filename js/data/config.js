@@ -4,7 +4,7 @@
  */
 module.exports = {
   APP_NAME: '喵喵迷阵',
-  VERSION: '0.9.3',
+  VERSION: '1.1.2',
   STAGE: 'S8',
 
   SAVE_KEY: 'md:save:v1',
@@ -140,7 +140,5 @@ module.exports = {
   // 游戏圈：只经微信 PageManager 打开，不预加载、不自动打开。
   // openlink 来自开发者后台已发布的游戏圈内容，必须原样保留，不能改写或拼接。
   GAME_CLUB_ENABLED: true,
-  GAME_CLUB_OPENLINK: '-SSEykJvFV3pORt5kTNpS8slozdN2aUcvTO5_GBJwTc7fq-Mrl8aMKkxJrAyK_dwJFNm-OkiTUx-6t7kzwX5D-_HC4P4oLmuGb0bZTGteugNx5OCy6wA2Pwg8yaUhY2gXhkm9zCJCrHEt9DBdwApoNE2Op0v-gSDFvSN2tQoaWlI7xqPgDEziUs-8sABR4PMi76ZLAL2jPrMtbUN_DihE8GBzubGT0htoeY8tzpqfh9xsIg4Xt77auXuJuDWhyk4hdrfXM3izpwxT7Jg-S8T6wMC3MQbpHZqG2bdFH2fWoAUuTumS7JFreS_BVTrVVyE-iN703RcTwjdDP1k8VPBMQ',
-
-  DEBUG: false
+  GAME_CLUB_OPENLINK: '-SSEykJvFV3pORt5kTNpS8slozdN2aUcvTO5_GBJwTc7fq-Mrl8aMKkxJrAyK_dwJFNm-OkiTUx-6t7kzwX5D-_HC4P4oLmuGb0bZTGteugNx5OCy6wA2Pwg8yaUhY2gXhkm9zCJCrHEt9DBdwApoNE2Op0v-gSDFvSN2tQoaWlI7xqPgDEziUs-8sABR4PMi76ZLAL2jPrMtbUN_DihE8GBzubGT0htoeY8tzpqfh9xsIg4Xt77auXuJuDWhyk4hdrfXM3izpwxT7Jg-S8T6wMC3MQbpHZqG2bdFH2fWoAUuTumS7JFreS_BVTrVVyE-iN703RcTwjdDP1k8VPBMQ'
 };

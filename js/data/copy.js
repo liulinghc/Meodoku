@@ -133,8 +133,6 @@ module.exports = {
   toastNextChapter: '已经是最新一章',
   toastPrevChapter: '已经是第一章',
   toastChapterLocked: '通关上一章后才能进入',
-  toastDebugOn: '调试信息已开启',
-  toastDebugOff: '调试信息已关闭',
 
   toastHintTicket: '提示券 -1 · 已放下一只猫',
   toastHintCoin: '金币 -%d · 已放下一只猫',
