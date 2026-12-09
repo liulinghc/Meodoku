@@ -189,7 +189,7 @@ Layout.prototype.home = function () {
   // 游戏圈放在最后一枚，能力缺失时只少这一枚，上面的按钮不移动。
   var colX = w - margin - 18 * s;
   var colTop = topY + 16 * s;
-  var colGap = 60 * s;
+  var colGap = 66 * s;
   var entryHitW = 46 * s;
   var entryHitH = 54 * s;
   function homeEntry(cx, cy, r) {
