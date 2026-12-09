@@ -303,11 +303,10 @@ LevelmapScene.prototype._renderNodes = function (r) {
 
       // 节点下方三枚爪印表示历史最佳评分
       var paws = progress.pawsOf(node.index);
-      var pg = 9 * s;
-      var py = node.y + L.nodeR + 9 * s;
+      var py = node.y + L.nodeR + L.paws.offset;
       for (var p = 0; p < 3; p++) {
-        var pc = p < paws ? th.color.cta : draw.alpha(th.color.textSoft, 0.22);
-        draw.iconPaw(r, node.x + (p - 1) * pg, py, 7 * s, pc);
+        var pc = p < paws ? th.color.cta : draw.alpha(th.color.textSoft, L.paws.emptyAlpha);
+        draw.iconPaw(r, node.x + (p - 1) * L.paws.gap, py, L.paws.size, pc);
       }
     }
   }

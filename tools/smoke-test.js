@@ -931,10 +931,12 @@ check('地图章节翻页钮在横幅内',
   mapLayout0.chapter.next.cx + mapLayout0.chapter.next.r <=
     mapLayout0.chapter.x + mapLayout0.chapter.w,
   'prev=' + mapLayout0.chapter.prev.cx + ' next=' + mapLayout0.chapter.next.cx);
-check('地图路径锚点已加入布局',
+check('地图路径与通关爪印参数已加入布局',
   mapLayout0.path.dash > 0 && mapLayout0.path.gap > 0 &&
   mapLayout0.path.width > 0 &&
-  mapLayout0.path.endPad > mapLayout0.nodeR);
+  mapLayout0.path.endPad > mapLayout0.nodeR &&
+  mapLayout0.paws.size >= 16 * app.layout.s &&
+  mapLayout0.paws.gap * 2 + mapLayout0.paws.size * 0.55 < mapLayout0.nodeR * 2);
 check('地图节点沿蛇形路径折返',
   nodes[0].x < nodes[1].x && nodes[1].x < nodes[2].x && nodes[2].x < nodes[3].x &&
   nodes[3].x === nodes[4].x && nodes[4].x > nodes[5].x,
@@ -4112,8 +4114,10 @@ check('小屏地图章节横幅与进度条在屏内',
   SMAP.chapter.y + SMAP.chapter.h <= SMAP.list.y);
 check('小屏地图 20 个节点与盖章不越界',
   smapBottom <= 568 + 0.5 &&
-  SMAP.list.w / 4 + SMAP.nodeR + 10 * small.s <= 320,
-  'bottom=' + smapBottom.toFixed(1) + ' nodeR=' + SMAP.nodeR.toFixed(1));
+  SMAP.list.w / 4 + SMAP.nodeR + 10 * small.s <= 320 &&
+  SMAP.paws.gap * 2 + SMAP.paws.size * 0.55 <= SMAP.nodeR * 2,
+  'bottom=' + smapBottom.toFixed(1) + ' nodeR=' + SMAP.nodeR.toFixed(1) +
+  ' pawW=' + (SMAP.paws.gap * 2 + SMAP.paws.size * 0.55).toFixed(1));
 
 // 320×568 且带胶囊：顶栏让位后棋盘仍要可用
 var smallMenu = new Layout({

@@ -790,6 +790,8 @@ Layout.prototype.levelmap = function () {
     nodeGapMax: 104 * s,
     nodePadTop: 30 * s,
     nodePadBottom: 40 * s,
+    // 通关评分：节点下方三枚爪印，尺寸/间距统一由布局产出
+    paws: { size: 20 * s, gap: 13 * s, offset: 11 * s, emptyAlpha: 0.30 },
     // 节点间的虚线路径：手工分段绘制，不依赖 Canvas 的 setLineDash
     path: { dash: 6 * s, gap: 5 * s, width: 3 * s, endPad: nodeR + 3 * s }
   };
