@@ -9,7 +9,6 @@ var draw = require('../draw');
 var copy = require('../../data/copy');
 var hit = require('../hit');
 var format = require('../../core/format');
-var uiKit = require('../widgets/ui-kit');
 
 var PARTICLE_FAR = 10;
 var PARTICLE_NEAR = 14;
@@ -45,7 +44,6 @@ function ResultScene(app) {
   this.particles = [];
   this.adClaimed = false;
   this.adLoading = false;
-  this.adGain = null;
 }
 
 ResultScene.prototype.enter = function (params) {
@@ -54,7 +52,6 @@ ResultScene.prototype.enter = function (params) {
   this.particles = [];
   this.adClaimed = false;
   this.adLoading = false;
-  this.adGain = null;
 
   var w = this.app.env.width;
   var theme = this.app.theme;
@@ -80,8 +77,6 @@ ResultScene.prototype.enter = function (params) {
 
 ResultScene.prototype.update = function (dt) {
   this.t += dt;
-  // 广告奖励弹窗晚于彩纸出现，单独计时，避免被粒子生命周期提前截断
-  if (this.adGain) this.adGain.t += dt;
   if (this.t > PARTICLE_LIFE + 0.6) return;
 
   for (var i = 0; i < this.particles.length; i++) {
@@ -141,7 +136,6 @@ ResultScene.prototype.render = function (r) {
   this._renderAd(r, info);
   this._renderButtons(r, info);
   this._renderShare(r);
-  this._renderAdGain(r);
 };
 
 /** 分享入口随按钮阶段出现；动画期间不画也不接收点击 */
@@ -618,7 +612,7 @@ ResultScene.prototype._startAd = function () {
     if (res.ok) {
       self.adClaimed = true;
       var gain = (res.gain && res.gain.coins) || info.coins || 0;
-      if (gain > 0) self.adGain = { coins: gain, t: 0 };
+      if (gain > 0) self.app.adGain.show('result', { coins: gain });
       self.app.audio.play('reward');
       return;
     }
@@ -687,69 +681,6 @@ ResultScene.prototype._renderAd = function (r, info) {
     });
   }
   r.ctx.restore();
-};
-
-/**
- * 完整看完激励视频后的领取反馈。
- * 覆盖在结算页上，金额用大号金币色；任意点击收下并关闭，不触发下层按钮。
- */
-ResultScene.prototype._renderAdGain = function (r) {
-  var g = this.adGain;
-  if (!g) return;
-
-  var th = this.app.theme;
-  var s = this.app.layout.s;
-  var L = this.app.layout.adGain();
-  var k = this.app.motionOff() ? 1 : clamp01(g.t / 0.22);
-  var ctx = r.ctx;
-  var cx = L.card.x + L.card.w / 2;
-  var cy = L.card.y + L.card.h / 2;
-  var scale = 0.88 + 0.12 * easeOut(k);
-
-  ctx.save();
-  ctx.globalAlpha = k;
-  r.fill(th.color.mask);
-
-  ctx.translate(cx, cy);
-  ctx.scale(scale, scale);
-  ctx.translate(-cx, -cy);
-
-  uiKit.card(r, L.card, th, { radius: th.radius.board });
-
-  r.circle(L.coin.cx, L.coin.cy, L.coin.r * 1.35,
-    draw.alpha(th.color.highlight, 0.8));
-  draw.iconCoin(r, L.coin.cx, L.coin.cy, L.coin.r * 1.9);
-  draw.iconStar(r, L.coin.cx - L.coin.r * 1.5, L.coin.cy - L.coin.r * 0.45,
-    7 * s, th.color.gold);
-  draw.iconStar(r, L.coin.cx + L.coin.r * 1.45, L.coin.cy + L.coin.r * 0.35,
-    5 * s, th.color.coinFace);
-
-  r.text(copy.adResultGainTitle, r.w / 2, L.titleY, {
-    size: th.font.guideTitle,
-    weight: '800',
-    color: th.color.text,
-    align: 'center',
-    maxWidth: L.card.w - 40 * s
-  });
-  r.text(format(copy.adResultGainAmount, g.coins || 0), r.w / 2, L.amountY, {
-    size: th.font.title,
-    weight: '800',
-    color: th.color.coinDeep,
-    align: 'center',
-    maxWidth: L.card.w - 40 * s
-  });
-  r.text(copy.adResultGainNote, r.w / 2, L.noteY, {
-    size: th.font.guideBody,
-    color: th.color.textSoft,
-    align: 'center',
-    maxWidth: L.card.w - 40 * s
-  });
-  uiKit.button(r, L.ok, copy.adResultGainOk, th, {
-    style: 'primary',
-    size: th.font.small
-  });
-
-  ctx.restore();
 };
 
 ResultScene.prototype._renderButtons = function (r, info) {
@@ -848,13 +779,6 @@ ResultScene.prototype.onTouchEnd = function (x, y, isTap) {
   var L = this.L;
   if (!L) return;
   var info = this.info || {};
-
-  // 奖励弹窗是最上层，任意点击只负责收下，不能穿透到结算页按钮
-  if (this.adGain) {
-    this.adGain = null;
-    this.app.audio.play('tap');
-    return;
-  }
 
   if (this._shareVisible() && hit.inCircleLoose(x, y, L.share, 6)) {
     this.app.share.openForResult(info);

@@ -4,7 +4,6 @@
  */
 var DEFAULTS = {
   sound: true,
-  haptic: true,
   reduceMotion: false,
   leftHand: false,
   debug: false,

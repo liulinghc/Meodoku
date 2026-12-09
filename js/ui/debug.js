@@ -74,7 +74,7 @@ Debug.prototype.render = function (r) {
     r.text(lines[j], x + padX, y + 4 * s + lh * (j + 0.5), {
       size: fs,
       weight: '400',
-      color: '#9BE3C8'
+      color: th.color.debugText
     });
   }
   r.restore();

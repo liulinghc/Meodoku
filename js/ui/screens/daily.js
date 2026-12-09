@@ -297,8 +297,7 @@ DailyScene.prototype._startChest = function () {
       // 碎片可能刚好解锁新猫，立即刷新图鉴与成就状态
       self.app.metaRefresh();
       self.app.audio.play('reward');
-      self.app.toast.show(format(copy.adChestToast,
-        res.gain.coins, res.gain.fragments));
+      self.app.adGain.show('chest', res.gain);
       return;
     }
     self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded :

@@ -335,7 +335,7 @@ CheckinScene.prototype._startMakeupAd = function () {
     self.makeupLoading = false;
     if (res.ok) {
       self.app.audio.play('reward');
-      self.app.toast.show(copy.adMakeupToast);
+      self.app.adGain.show('makeup', res.gain);
       return;
     }
     self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded :

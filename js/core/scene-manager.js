@@ -60,16 +60,26 @@ SceneManager.prototype.render = function (r) {
 
 SceneManager.prototype.onTouchStart = function (x, y) {
   if (this.app.touchFx) this.app.touchFx.start(x, y);
+  // 到账弹窗是最上层：吞掉本场景的按下与拖动，避免棋盘/按钮在弹窗下响应
+  if (this.app.adGain && this.app.adGain.active()) return;
   var top = this.top();
   if (top && top.onTouchStart) top.onTouchStart(x, y);
 };
 
 SceneManager.prototype.onTouchMove = function (x, y, dx, dy) {
+  if (this.app.adGain && this.app.adGain.active()) return;
   var top = this.top();
   if (top && top.onTouchMove) top.onTouchMove(x, y, dx, dy);
 };
 
 SceneManager.prototype.onTouchEnd = function (x, y, isTap) {
+  if (this.app.adGain && this.app.adGain.active()) {
+    if (isTap) {
+      this.app.adGain.dismiss();
+      if (this.app.audio) this.app.audio.play('tap');
+    }
+    return;
+  }
   var top = this.top();
   // 对局页按落子/打叉/冲突播放专门音效，避免再叠一层通用 tap。
   if (isTap && top && top.sceneName !== 'game' && this.app.audio) {
@@ -79,6 +89,7 @@ SceneManager.prototype.onTouchEnd = function (x, y, isTap) {
 };
 
 SceneManager.prototype.onTouchCancel = function () {
+  if (this.app.adGain && this.app.adGain.active()) return;
   var top = this.top();
   if (top && top.onTouchCancel) top.onTouchCancel();
 };

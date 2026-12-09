@@ -11,6 +11,7 @@ var SceneManager = require('./core/scene-manager');
 var Ticker = require('./core/ticker');
 var lifecycle = require('./platform/lifecycle');
 var Audio = require('./platform/audio');
+var screen = require('./platform/screen');
 var clock = require('./core/clock');
 var logger = require('./core/logger');
 
@@ -28,6 +29,7 @@ var settings = require('./services/settings');
 
 var Toast = require('./ui/widgets/toast');
 var TouchFx = require('./ui/widgets/touch-fx');
+var AdGain = require('./ui/widgets/ad-gain');
 var Transition = require('./ui/transition');
 var Debug = require('./ui/debug');
 var Share = require('./ui/share');
@@ -60,6 +62,7 @@ function App() {
   this.save = new Save();
   this.save.load();
   this.audio = new Audio();
+  this.screen = screen;
   this.progress = new Progress(this.save);
   this.collection = new Collection(this.progress);
   this.daily = new Daily(this.progress);
@@ -75,6 +78,7 @@ function App() {
 
   this.toast = new Toast(this);
   this.touchFx = new TouchFx(this);
+  this.adGain = new AdGain(this);
   this.transition = new Transition(this);
   this.debug = new Debug(this);
   this.debug.init();
@@ -141,6 +145,7 @@ App.prototype.start = function () {
   var self = this;
 
   this.input.bind();
+  this.screen.keepOn();
 
   lifecycle.bind({
     onHide: function () {
@@ -149,6 +154,8 @@ App.prototype.start = function () {
       self.save.flushHard();
     },
     onShow: function (options) {
+      // 系统在切后台后可能重置常亮状态，回前台重新开启
+      self.screen.keepOn();
       self.daily.noteSeen();
       self.metaRefresh();
       // 排行成绩补传 / 待删除重试；未开启时不做任何事
@@ -177,6 +184,7 @@ App.prototype.frame = function (dt) {
   this.sm.update(dt);
   this.toast.update(dt);
   this.touchFx.update(dt);
+  this.adGain.update(dt);
   this.transition.update(dt);
   this.save.tick(clock.now());
   this.debug.frame(dt);
@@ -205,6 +213,8 @@ App.prototype.render = function () {
     r.restore();
   }
 
+  // 到账弹窗盖在场景与转场之上，但让 toast / 调试浮层保持最上层
+  this.adGain.render(r);
   this.touchFx.render(r);
   this.toast.render(r);
   this.debug.render(r);

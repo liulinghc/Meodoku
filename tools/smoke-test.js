@@ -56,6 +56,7 @@ var gameClubLog = {
   shows: 0,
   failNext: false
 };
+var keepScreenLog = [];
 var adLog = {
   rewardedCreated: 0,
   interstitialCreated: 0,
@@ -80,7 +81,13 @@ var adLog = {
   }
 };
 
-function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; this.images = []; }
+function FakeCtx() {
+  this.ops = 0;
+  this.texts = [];
+  this.textColors = [];
+  this.strokes = [];
+  this.images = [];
+}
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
   'arcTo', 'arc', 'rect', 'clip', 'fill', 'stroke', 'save', 'restore',
   'quadraticCurveTo', 'bezierCurveTo', 'translate', 'scale', 'rotate'].forEach(function (m) {
@@ -90,6 +97,7 @@ function FakeCtx() { this.ops = 0; this.texts = []; this.strokes = []; this.imag
 FakeCtx.prototype.clearRect = function () {
   this.ops++;
   this.texts.length = 0;
+  this.textColors.length = 0;
   this.strokes.length = 0;
   this.images.length = 0;
 };
@@ -97,7 +105,11 @@ FakeCtx.prototype.stroke = function () {
   this.ops++;
   this.strokes.push({ color: this.strokeStyle, width: this.lineWidth });
 };
-FakeCtx.prototype.fillText = function (s) { this.ops++; this.texts.push(String(s)); };
+FakeCtx.prototype.fillText = function (s) {
+  this.ops++;
+  this.texts.push(String(s));
+  this.textColors.push(this.fillStyle);
+};
 FakeCtx.prototype.measureText = function (s) { return { width: String(s).length * 8 }; };
 FakeCtx.prototype.drawImage = function (img, x, y, w, h) {
   this.ops++;
@@ -151,6 +163,7 @@ global.wx = {
   onError: function (fn) { handlers.error = fn; },
   onUnhandledRejection: function (fn) { handlers.rejection = fn; },
   onMemoryWarning: function (fn) { handlers.memory = fn; },
+  setKeepScreenOn: function (opts) { keepScreenLog.push(opts); },
   vibrateShort: function () {},
   // 分享桩：不真正打开微信面板，只记录 payload 与参数
   shareAppMessage: function (payload) { shareLog.direct.push(payload); },
@@ -642,6 +655,16 @@ var app = new App();
 app.start();
 frames(app, 3);
 var menuCap = app.env.menu;
+check('启动后请求屏幕常亮',
+  keepScreenLog.length > 0 &&
+  keepScreenLog[keepScreenLog.length - 1].keepScreenOn === true,
+  'calls=' + keepScreenLog.length);
+var keepShow0 = keepScreenLog.length;
+handlers.show({ query: '' });
+check('切回前台重新请求屏幕常亮',
+  keepScreenLog.length === keepShow0 + 1 &&
+  keepScreenLog[keepScreenLog.length - 1].keepScreenOn === true,
+  'calls=' + keepScreenLog.length);
 var capBottom = menuCap ? menuCap.bottom : 0;
 check('首次启动自动展示玩法说明', sceneName(app) === 'guide');
 check('玩法说明覆盖首页入栈', app.sm.stack[0] && app.sm.stack[0].sceneName === 'home');
@@ -2292,6 +2315,9 @@ var HL = app.layout.home();
 for (var t = 0; t < 5; t++) tap(app.env.width / 2, HL.footerY - 4);
 check('连点版本号开启调试浮层', app.debug.on === true);
 frames(app, 5);
+check('调试浮层文字使用主题令牌',
+  app.renderer.ctx.textColors.indexOf(app.theme.color.debugText) >= 0,
+  'colors=' + app.renderer.ctx.textColors.slice(0, 6).join(','));
 app.debug.setEnabled(false);
 
 /* ---------------- 7b. S5 页面流程 ---------------- */
@@ -2658,6 +2684,10 @@ check('商店返回首页', sceneName(app) === 'home');
 
 console.log('[7c] 设置页 / 音效 / 辅助选项');
 var settingsSvc = require('../js/services/settings');
+var SaveSvc = require('../js/services/save');
+check('设置默认值不再保留未使用的 haptic 字段',
+  !Object.prototype.hasOwnProperty.call(settingsSvc.DEFAULTS, 'haptic') &&
+  !Object.prototype.hasOwnProperty.call(SaveSvc.defaults().settings, 'haptic'));
 var audioNames = ['tap', 'mark', 'place', 'clear', 'exclude',
   'conflict', 'hint', 'reward', 'win'];
 check('九种本地音效文件随包内置', audioNames.every(function (n) {
@@ -4607,7 +4637,8 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
     'coins=' + uiAds.progress.coins());
   frames(app, 1);
   check('看完激励视频弹出金币到账反馈',
-    !!app.sm.top().adGain && app.sm.top().adGain.coins === 20 &&
+    app.adGain.active() && app.adGain.current.kind === 'result' &&
+    app.adGain.current.gain.coins === 20 &&
     app.renderer.ctx.texts.indexOf(copy.adResultGainTitle) >= 0 &&
     app.renderer.ctx.texts.indexOf(fmt(copy.adResultGainAmount, 20)) >= 0,
     'texts=' + app.renderer.ctx.texts.join('/'));
@@ -4615,14 +4646,83 @@ console.log('[7g] S6 广告（微信激励视频 / 插屏）');
   tap(RL.cta.x + RL.cta.w / 2, RL.cta.y + RL.cta.h / 2);
   frames(app, 1);
   check('奖励弹窗拦截下层按钮，收下后留在结算页',
-    !app.sm.top().adGain && sceneName(app) === 'result',
+    !app.adGain.active() && sceneName(app) === 'result',
     'scene=' + sceneName(app));
   tap(RL.ad.x + RL.ad.w / 2, RL.ad.y + RL.ad.h / 2);
   check('收下反馈后重复点击广告按钮不重复发奖',
-    !app.sm.top().adGain &&
+    !app.adGain.active() &&
     uiAds.progress.coins() === uiCoins0 + 20 &&
     uiAds.save.data.ads.counts.result === 1);
   app.sm.pop();
+  frames(app, 1);
+
+  /* ---- 其余三个激励场景复用同一张到账弹窗 ---- */
+  uiAds.save.data.daily.history[TODAY] = { timeMs: 60000, paws: 2 };
+  app.sm.push('daily');
+  frames(app, 2);
+  var DL = app.layout.daily();
+  var chestCoinsBefore = uiAds.progress.coins();
+  tap(DL.reward.chest.x + DL.reward.chest.w / 2,
+    DL.reward.chest.y + DL.reward.chest.h / 2);
+  frames(app, 1);
+  check('每日宝箱到账沿用金币到账弹窗',
+    app.adGain.active() && app.adGain.current.kind === 'chest' &&
+    uiAds.progress.coins() === chestCoinsBefore + 30 &&
+    app.renderer.ctx.texts.indexOf(copy.adChestGainTitle) >= 0 &&
+    app.renderer.ctx.texts.indexOf(fmt(copy.adChestGainAmount, 30)) >= 0 &&
+    app.renderer.ctx.texts.indexOf(fmt(copy.adChestGainNote, 1)) >= 0,
+    'texts=' + app.renderer.ctx.texts.join('/'));
+  tap(10, 10);
+  frames(app, 1);
+  check('宝箱到账弹窗收下后关闭', !app.adGain.active());
+  app.sm.pop();
+  frames(app, 1);
+
+  uiAds.save.data.tickets = 0;
+  uiAds.save.data.coins = 10;
+  app.sm.push('game', { levelIndex: 1 });
+  frames(app, 2);
+  var hintScene = app.sm.top();
+  hintScene._startHintAd();
+  frames(app, 1);
+  check('提示补给到账沿用金币到账弹窗',
+    app.adGain.active() && app.adGain.current.kind === 'hint' &&
+    uiAds.progress.tickets() === 1 &&
+    app.renderer.ctx.texts.indexOf(copy.adHintGainTitle) >= 0 &&
+    app.renderer.ctx.texts.indexOf(fmt(copy.adHintGainAmount, 1)) >= 0,
+    'texts=' + app.renderer.ctx.texts.join('/'));
+  tap(10, 10);
+  frames(app, 1);
+  check('提示券到账弹窗收下后关闭', !app.adGain.active());
+  app.sm.pop();
+  frames(app, 1);
+
+  uiAds.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  uiAds.save.data.makeupCards = 0;
+  var appSigninLast = app.save.data.signin.lastDate;
+  var appMakeupCards = app.save.data.makeupCards;
+  app.save.data.signin.lastDate = dateAd.add(TODAY, -2);
+  app.save.data.makeupCards = 0;
+  app.sm.push('checkin');
+  frames(app, 2);
+  var makeupScene = app.sm.top();
+  frames(app, 1);
+  var CL = app.layout.checkin();
+  tap(CL.makeup.ad.x + CL.makeup.ad.w / 2,
+    CL.makeup.ad.y + CL.makeup.ad.h / 2);
+  frames(app, 1);
+  check('补签卡补给到账沿用金币到账弹窗',
+    app.adGain.active() && app.adGain.current.kind === 'makeup' &&
+    uiAds.progress.makeupCards() === 1 &&
+    app.renderer.ctx.texts.indexOf(copy.adMakeupGainTitle) >= 0 &&
+    app.renderer.ctx.texts.indexOf(fmt(copy.adMakeupGainAmount, 1)) >= 0,
+    'texts=' + app.renderer.ctx.texts.join('/'));
+  tap(10, 10);
+  frames(app, 1);
+  check('补签卡到账弹窗收下后关闭', !app.adGain.active());
+  app.sm.pop();
+  app.save.data.signin.lastDate = appSigninLast;
+  app.save.data.makeupCards = appMakeupCards;
   frames(app, 1);
 
   var lv10Ads = makeAds(10);
@@ -5026,7 +5126,7 @@ check('小屏广告到账弹窗在屏内且按钮不压文案',
   SGAIN.card.x + SGAIN.card.w <= 320 + 0.5 &&
   SGAIN.card.y >= small.topInset() - 0.5 &&
   SGAIN.card.y + SGAIN.card.h <= 568 + 0.5 &&
-  SGAIN.coin.cy - SGAIN.coin.r >= SGAIN.card.y &&
+  SGAIN.icon.cy - SGAIN.icon.r >= SGAIN.card.y &&
   SGAIN.amountY < SGAIN.ok.y &&
   SGAIN.ok.x >= SGAIN.card.x &&
   SGAIN.ok.x + SGAIN.ok.w <= SGAIN.card.x + SGAIN.card.w + 0.5 &&

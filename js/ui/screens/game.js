@@ -1163,7 +1163,7 @@ GameScene.prototype._startHintAd = function () {
   this.app.adReward.start('hint', null, function (res) {
     if (res.ok) {
       self.app.audio.play('reward');
-      self.app.toast.show(copy.adHintToast);
+      self.app.adGain.show('hint', res.gain);
       return;
     }
     self.app.toast.show(res.reason === 'notended' ? copy.adNotEnded :

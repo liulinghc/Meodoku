@@ -584,7 +584,8 @@ Layout.prototype.adGain = function () {
   return {
     s: s,
     card: { x: x, y: y, w: cardW, h: cardH },
-    coin: { cx: w / 2, cy: y + 58 * s, r: 25 * s },
+    // 四类广告奖励共用同一图标槽：金币 / 提示券 / 补签卡
+    icon: { cx: w / 2, cy: y + 58 * s, r: 25 * s },
     titleY: y + 106 * s,
     amountY: y + 144 * s,
     noteY: y + 174 * s,
