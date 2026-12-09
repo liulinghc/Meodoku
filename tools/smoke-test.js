@@ -1023,6 +1023,17 @@ tap(homeL.cta.x + homeL.cta.w / 2, homeL.cta.y + homeL.cta.h / 2);
 frames(app, 1);
 check('首页 → 关卡地图', sceneName(app) === 'levelmap');
 
+// 场景刚入栈、首帧尚未渲染时也可能收到触摸（快速连点/低帧率），不能读空布局
+var freshMap = app.sm.factories.levelmap(app);
+var mapPreRenderError = null;
+try {
+  freshMap.onTouchEnd(app.env.width / 2, app.env.height / 2, true);
+} catch (e) {
+  mapPreRenderError = e;
+}
+check('地图首帧前点击不访问未定义布局', !mapPreRenderError,
+  mapPreRenderError && mapPreRenderError.message);
+
 var mapScene = app.sm.top();
 var nodes = mapScene._computeNodes();
 check('地图节点数与关卡数一致', nodes.length === 20, '实际 ' + nodes.length);

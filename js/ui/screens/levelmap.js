@@ -340,6 +340,8 @@ LevelmapScene.prototype.onTouchEnd = function (x, y, isTap) {
   if (!isTap) return;
   var app = this.app;
   var L = this.L;
+  // 场景刚入栈、首帧还没渲染时也可能收到触摸，布局尚未产出
+  if (!L) return;
   var s = app.layout.s;
 
   if (hit.inCircleLoose(x, y, L.back, 4)) {
