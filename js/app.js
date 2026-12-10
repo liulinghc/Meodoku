@@ -33,6 +33,7 @@ var TouchFx = require('./ui/widgets/touch-fx');
 var AdGain = require('./ui/widgets/ad-gain');
 var Transition = require('./ui/transition');
 var Share = require('./ui/share');
+var catArt = require('./ui/cat-art');
 
 var HomeScene = require('./ui/screens/home');
 var GuideScene = require('./ui/screens/guide');
@@ -151,6 +152,8 @@ App.prototype.start = function () {
 
   this.input.bind();
   this.screen.keepOn();
+  // 16 张包内贴图异步预热；未完成时绘制层回退程序化猫头，不阻塞启动
+  catArt.preload();
 
   lifecycle.bind({
     onHide: function () {

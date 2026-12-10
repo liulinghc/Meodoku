@@ -258,8 +258,8 @@ global.wx = {
       set: function (v) {
         this._src = String(v || '');
         shareImageLog.loads.push(this._src);
-        // 只模拟二维码本地图：其他图片（好友头像等）保持原来的不自动触发
-        if (/assets\/share\/.*\.png$/.test(this._src)) {
+        // 模拟包内本地图（分享二维码 / 猫咪贴图）；好友头像等远程图片仍不自动触发
+        if (/assets\/(share|cats)\/.*\.png$/.test(this._src)) {
           if (shareImageLog.fail || /missing\.png$/.test(this._src)) {
             if (this.onerror) this.onerror({ errMsg: 'mock image fail' });
           } else if (this.onload) {
@@ -687,6 +687,13 @@ var app = new App();
 app.start();
 frames(app, 3);
 var menuCap = app.env.menu;
+var catArtMod = require('../js/ui/cat-art');
+var catArtMissing = require('../js/data/cats').all.filter(function (c) {
+  return !catArtMod.get(c.id);
+});
+check('16 只猫贴图启动预加载并命中缓存',
+  catArtMissing.length === 0,
+  'missing=' + catArtMissing.map(function (c) { return c.id; }).join(','));
 check('启动后请求屏幕常亮',
   keepScreenLog.length > 0 &&
   keepScreenLog[keepScreenLog.length - 1].keepScreenOn === true,
@@ -1000,6 +1007,26 @@ function faceOps(cat, size, expression) {
   return c.ops;
 }
 
+// 临时屏蔽贴图，专门验证程序化回退仍绘制完整细节
+function faceOpsVector(cat, size, expression) {
+  var c = new FakeCtx();
+  var realGet = catArtMod.get;
+  catArtMod.get = function () { return null; };
+  try {
+    drawMod.catFace({ ctx: c }, 100, 100, size, cat, { expression: expression });
+  } finally {
+    catArtMod.get = realGet;
+  }
+  return c.ops;
+}
+
+function faceHasImage(cat, size) {
+  var c = new FakeCtx();
+  drawMod.catFace({ ctx: c }, 100, 100, size, cat, {});
+  return c.images.length === 1 && c.images[0].img &&
+    String(c.images[0].img._src || '').indexOf('assets/cats/') === 0;
+}
+
 var plainCat = {
   base: '#CCCCCC', patch: '#FFFFFF', inner: '#F4B8C8',
   ear: 'round', eyes: 'dot', mouth: 'smile', pattern: 'plain',
@@ -1049,17 +1076,19 @@ check('全部 6 种眼神 / 8 种嘴型 / 6 种斑纹都能绘制',
     return faceOps(cat, 44) > 0;
   }));
 
-check('每只猫在 28px 格内仍能画出完整细节',
-  CATS.every(function (c) { return faceOps(c, 28) >= 30; }),
-  '最小绘制指令数=' + Math.min.apply(null, CATS.map(function (c) { return faceOps(c, 28); })));
+check('每只猫在 28px 格内仍能画出完整细节（程序化回退）',
+  CATS.every(function (c) { return faceOpsVector(c, 28) >= 30; }),
+  '最小绘制指令数=' + Math.min.apply(null, CATS.map(function (c) { return faceOpsVector(c, 28); })));
+check('16 只猫在 28px 使用运行时贴图',
+  CATS.every(function (c) { return faceHasImage(c, 28); }));
 check('16 只猫在 44px / 120px 尺寸下均可渲染',
   CATS.every(function (c) { return faceOps(c, 44) > 0 && faceOps(c, 120) > 0; }));
-check('normal / happy / surprised / sleepy 四种表情均可绘制',
+check('normal / happy / surprised / sleepy 四种表情均可绘制（程序化回退）',
   ['normal', 'happy', 'surprised', 'sleepy'].every(function (e) {
-    return faceOps(CATS[0], 120, e) > 0;
+    return faceOpsVector(CATS[0], 120, e) > 0;
   }));
-check('未知表情安全回退到 normal',
-  faceOps(CATS[0], 44, 'unknown') === faceOps(CATS[0], 44, 'normal'));
+check('未知表情安全回退到 normal（程序化回退）',
+  faceOpsVector(CATS[0], 44, 'unknown') === faceOpsVector(CATS[0], 44, 'normal'));
 check('旧数据缺少外观参数时向后兼容',
   faceOps({ base: '#CCCCCC', patch: '#FFFFFF', inner: '#F4B8C8' }, 44) > 0);
 
@@ -3415,6 +3444,14 @@ shFriendCard = shCaptureCanvas(function () {
   app.share.sendFriend(ctxLevel, function (code) { shFriendCode = code; });
 });
 var shFriendPayload = shareLog.direct[0] || {};
+
+// 分享卡上除二维码外还可能画猫咪贴图；只筛 assets/share/ 下的码图做断言
+function shareQrDraws(card) {
+  if (!card) return [];
+  return card._ctx.images.filter(function (d) {
+    return d.img && String(d.img._src || '').indexOf('assets/share/') === 0;
+  });
+}
 check('好友分享生成 5:4 卡片（800×640）',
   shFriendCode === null &&
   shareLog.tempSizes.length === 1 &&
@@ -3435,7 +3472,7 @@ check('5:4 卡片绘制品牌、通关与关卡数据',
   shFriendCard._ctx.texts.indexOf(fmt.duration(61000)) !== -1);
 check('5:4 好友卡不绘制二维码（卡片本身可点击）',
   !!shFriendCard &&
-  shFriendCard._ctx.images.length === 0 &&
+  shareQrDraws(shFriendCard).length === 0 &&
   shFriendCard._ctx.texts.indexOf(copy.shareQrTitle) === -1 &&
   shareLog.tempTypes[0] === 'jpg');
 
@@ -3462,10 +3499,10 @@ check('海报生成 3:4 竖版（750×1000）并打开图片分享弹窗',
   'event=' + JSON.stringify(shPosterEvent) +
   ' sizes=' + JSON.stringify(shareLog.tempSizes) +
   ' types=' + JSON.stringify(shareLog.tempTypes));
-var shQrDraw = shPosterCard ? shPosterCard._ctx.images[0] : null;
+var shQrDraw = shareQrDraws(shPosterCard)[0] || null;
 check('竖版海报底部绘制官方二维码与隐私提示',
   !!shPosterCard &&
-  shPosterCard._ctx.images.length === 1 &&
+  shareQrDraws(shPosterCard).length === 1 &&
   !!shQrDraw &&
   shQrDraw.w >= 78 && shQrDraw.h >= 78 &&
   shQrDraw.x >= 20 && shQrDraw.y > 380 &&
@@ -3489,7 +3526,7 @@ shareCfg.SHARE_QR_PATH = shQrAssetPath;
 check('二维码缺图时海报回退原页脚且不留空白码框',
   !!shNoQrPath &&
   !!shNoQrCard &&
-  shNoQrCard._ctx.images.length === 0 &&
+  shareQrDraws(shNoQrCard).length === 0 &&
   shNoQrCard._ctx.texts.indexOf(copy.shareFoot) !== -1 &&
   shNoQrCard._ctx.texts.indexOf(copy.shareQrTitle) === -1 &&
   shareLog.tempTypes[0] === 'jpg',
@@ -3504,7 +3541,7 @@ var shOffQrCard = shCaptureCanvas(function () {
 shareCfg.SHARE_QR_ENABLED = true;
 check('二维码开关关闭时不加载也不绘制',
   !!shOffQrCard &&
-  shOffQrCard._ctx.images.length === 0 &&
+  shareQrDraws(shOffQrCard).length === 0 &&
   shOffQrCard._ctx.texts.indexOf(copy.shareFoot) !== -1 &&
   shareImageLog.loads.length === shQrLoadsBefore);
 

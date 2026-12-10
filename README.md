@@ -3,7 +3,8 @@
 微信小游戏，纯原生 JavaScript + Canvas，零引擎、零自建后端、核心玩法离线可玩。
 
 当前阶段：**S9 内容扩展完成并封版（600 关 + 无尽双模式 + 四榜好友排行）**；
-正式版基线为 **v1.2.0**（2026-12-10，Git 标签 `v1.2.0`）。600 关正式关卡
+正式版基线为 **v1.2.0**（2026-12-10，Git 标签 `v1.2.0`）。
+封版后已完成 16 只猫运行时贴图接入（未打新标签），冒烟 790 项全绿。600 关正式关卡
 （4×4–9×9，T1–T5，30 章，`pack-001` 1–300 + `pack-002` 301–600），
 全部唯一解、结构合格、按人类推演指标定档、布局去重；第 1–40 关逐关解锁，
 第 3 章起按整章解锁，第 2 章 20/20 通关后解锁无尽模式。
@@ -122,9 +123,23 @@ S6 广告已于 2026-12-09 接入代码：激励视频使用 `adunit-ef030453ad9
   参与与删除仍只在排行页「排行设置」。
 - 旧档迁移：`CONTENT_VERSION=6` 只重置主线进度，金币、图鉴、每日、签到与设置保留。
 - 资源预置：`assets/cats/` 内 16 张 384×384 透明底猫咪贴图已入包，
-  v1.2.0 尚未接入渲染，不影响玩法；主包仍在 4MB 上限内。
+  v1.2.0 封版提交只入包、未接入渲染，不影响玩法；主包仍在 4MB 上限内。
 - 验证：冒烟 **788 项全绿**；`gen-easy` / `gen-pack` / `gen-daily` / `gen-audio`
   复验与批量 1000 关全部通过。真机抽测项不变。
+
+## 猫咪运行时贴图接入（v1.2.0 之后，未打标签）
+
+- 渲染：`draw.catFace` 签名不变，运行时优先绘制 `assets/cats/<id>.png`
+  （384×384 RGBA，内容宽度约 76%）；`opts.alpha` 生效，静态贴图不支持切换表情，
+  `opts.expression` / `opts.ink` 只对程序化回退有效。
+- 加载：`platform/images.js` 是包内图片唯一加载层（唯一 `wx.createImage` 调用方，
+  带缓存与并发排队，失败返回 null）；`ui/cat-art.js` 按 ID 解析路径，
+  `App.start` 异步预加载 16 张，不阻塞启动；未就绪或失败回退参数化猫头。
+- 范围：棋盘、HUD、图例、首页舞台、图鉴、每日页、结算页与分享卡统一使用贴图。
+- 已知视觉细节：贴图由原画导出，带头像自带的细白贴纸边与本机固定表情。
+- 验证：冒烟 **790 项全绿**（新增启动预加载、16 只猫 28px 贴图绘制、
+  程序化回退与分享海报二维码过滤断言）；主包约 2.6 MiB，仍低于 4MB。
+  真机 `wx.createImage` 读取包内 PNG、各尺寸清晰度与失败回退仍待抽测。
 
 ## 版本节点 v1.1.2（2026-12-09）
 
@@ -355,7 +370,7 @@ S6 广告已于 2026-12-09 接入代码：激励视频使用 `adunit-ef030453ad9
 - 图鉴：16 只猫按通关数 / 签到 / 每日挑战 / 成就 / 碎片合成解锁；
   已解锁猫可出战，棋盘与首页的猫会同步换装；碎片合成猫各需 3 枚
 - 成就：9 条长期目标，达成后需在成就页手动领取金币/提示券
-- 商店：金币购买提示券、补签卡与 3 款棋盘皮肤，不接支付；S6 广告为可选的微信激励视频/低频插屏，已接入真实广告位并通过微信审核，可发布线上版本；当前冒烟 788 项全绿，真机分机型表现建议持续抽测；金币不足会明确提示
+- 商店：金币购买提示券、补签卡与 3 款棋盘皮肤，不接支付；S6 广告为可选的微信激励视频/低频插屏，已接入真实广告位并通过微信审核，可发布线上版本；当前冒烟 790 项全绿，真机分机型表现建议持续抽测；金币不足会明确提示
 - 五个经济/收集页共用一套卡片、图标托、进度条与按钮；每日/签到有盖章动效，
   图鉴有稀有度缎带与详情卡上滑，成就/商店领奖后金币飞向余额并让数字弹一下
 - 分享：结算页右上圆钮、每日页页头与图鉴详情打开底部面板；好友卡 5:4
@@ -405,16 +420,17 @@ js/
   domain/human.js       人类技巧推演（P1–P4，含预放猫与打叉负担）
   domain/difficulty.js  难度分/定档、对称取最优、布局规范签名
   domain/generate.js    生成管线（造解/生长/预放猫选择/修补/定档）
-  platform/             env storage input lifecycle audio screen leaderboard share game-club ads
-                        （wx API 全在这里，含对局屏幕常亮/转发/图片分享/相册/网络预检/
-                          好友榜托管/游戏圈 PageManager/激励视频与插屏）
+  platform/             env storage input lifecycle audio screen images leaderboard share game-club ads
+                        （wx API 全在这里，含包内图片加载/对局屏幕常亮/转发/图片分享/相册/
+                          网络预检/好友榜托管/游戏圈 PageManager/激励视频与插屏）
   services/             save progress settings levels daily signin collection
                         achievements shop tutorial leaderboard game-club ad-reward
                         endless（无尽题序/成绩/解锁/逐层发奖）
   ui/
     renderer.js         Canvas 底座（DPR、圆角、文字、离屏层）
     layout.js           所有界面布局（界面代码不写绝对坐标）
-    draw.js             程序化占位美术（猫头/X/图标/波浪带），美术替换只改这里
+    draw.js             绘制层（猫头优先贴图、失败回退程序化；X/图标/波浪带），签名不改
+    cat-art.js          猫咪运行时贴图路径与 16 张预加载（仅解析，不直接调 wx）
     region-colors.js    区域配色：按相邻图 + CIELAB 色差确定性分配
     transition.js       场景转场（200ms 淡入 + 轻微缩放，不锁输入）
     hit.js              命中测试
@@ -438,7 +454,7 @@ tools/                  Node 侧工具（不打包）
   batch-test.js         1000 关批量生成/验证统计
   gen-mini.js           旧命令兼容入口（转发 gen-pack）
   gen-audio.js          生成 9 个短音效 WAV（--check 复验时长/采样率/大小）
-  smoke-test.js         Node 冒烟测试（模拟 wx + Canvas 桩，788 项）
+  smoke-test.js         Node 冒烟测试（模拟 wx + Canvas 桩，790 项）
   build-preview.js      浏览器预览构建 → preview/（不打包）
 ```
 
@@ -618,6 +634,9 @@ open "preview/index.html?scene=endless-result"                # 无尽结算演�
       `CONTENT_VERSION=6` 旧档只重置主线进度；16 张 384px 猫咪贴图预置入包
       但本版本未接入渲染；788 项冒烟全绿；`config.VERSION=1.2.0`、
       Git 标签 `v1.2.0`
+- [x] 猫咪运行时贴图接入（2026-12-10，封版后、未打标签）：16 张 384×384 贴图
+      接入棋盘/首页/图鉴/每日/结算/分享；`platform/images.js` + `ui/cat-art.js`
+      预加载，`draw.catFace` 保留程序化回退；790 项冒烟全绿
 - [ ] 发布后打磨：性能、兼容与真机抽测（提审材料已随上线完成）；运营数据暂用
       流量主后台与微信数据助手，不新增游戏内埋点，性能稳定数据暂不专门采集
 
@@ -816,7 +835,7 @@ open "preview/index.html?scene=endless-result"                # 无尽结算演�
 - 存档：`CONTENT_VERSION=6`；旧内容版本只重置主线
   `completed / unlocked / lastLevel / resume`，金币、券、图鉴、成就、每日/签到、
   皮肤与设置保留；schema 仍为 4。
-- 验证：`node tools/smoke-test.js` 788 项全绿；`gen-easy --check`、
+- 验证：`node tools/smoke-test.js` 790 项全绿；`gen-easy --check`、
   `gen-pack --check`、`gen-daily --check`、`gen-audio --check` 与
   `batch-test 1000` 全部通过；预览新增无尽大厅/结算与四榜演示，
   已检查布局与小屏不越界。
@@ -905,6 +924,8 @@ open "preview/index.html?scene=endless-result"                # 无尽结算演�
   v1.1.2 已完成封版：屏幕常亮、四场景到账弹窗、调试浮层与无调用方代码删除。
   S9 内容扩展已封为 v1.2.0：`config.VERSION` 为 `1.2.0`、`STAGE` 为 `S9`，
   Git 标签 `v1.2.0`；上线后的真机抽测项不变。
+  封版后已单独接入 16 张猫咪运行时贴图（未打新标签），冒烟 790 项全绿；
+  真机包内 PNG 加载、各尺寸清晰度与加载失败回退仍需抽测。
 
 ## 未验证项
 

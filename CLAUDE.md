@@ -251,7 +251,7 @@ node tools/build-preview.js       # 视觉验收（可选，open preview/index.h
   首页主按钮下方无尽横幅、无尽四榜与四项托管 key）；
   三态点击（空→X→猫→空）、撤销/重开/排除/提示、实时冲突判定均已接入；
   每日挑战当天续玩保留，离开前先确认；结算解锁摘要、可领取红点与皮肤色板预览；
-  冒烟测试 788 项全绿（含 600 关/章节解锁、无尽双模式/结算/退出确认/成绩上传、
+  冒烟测试 790 项全绿（含 600 关/章节解锁、无尽双模式/结算/退出确认/成绩上传、
   四榜排序与四个托管 key、预放猫锁定、规则卡暂停计时、免费提示、3 页玩法说明、
   引导关双击提示 3–10s 递进、锁关与章节跳转拦截、区域配色色差、
   首页标题/舞台/按钮排布与入场时序/触摸视差、对局页 HUD/规则条/工具胶囊层级与命中、
@@ -273,7 +273,8 @@ node tools/build-preview.js       # 视觉验收（可选，open preview/index.h
   宝箱与补签卡奖励/插屏首日与 120 秒间隔/结算按钮只发一次/地图 resume 插屏/
   四场景到账弹窗与点击拦截/弹窗期间对局计时暂停/屏幕常亮启动与回前台/
   开发者工具跳过真实广告/结算双按钮底部留白、设置字段清理与非调用代码删除、
-  16 只猫六元组签名、正圆头形、11 种配饰与三花双色斑块），
+  16 只猫六元组签名、正圆头形、11 种配饰与三花双色斑块、
+  16 张猫咪贴图启动预加载/运行时绘制/程序化回退），
   批量 1000 关全部唯一解。
 - v0.8.0 版本节点（2026-12-08）：S7 第二批分享完成并通过真机验证，
   冒烟 592 项全绿，Git 标签 `v0.8.0`；S6 与前版本改进另开节点推进。
@@ -304,9 +305,18 @@ node tools/build-preview.js       # 视觉验收（可选，open preview/index.h
   6×6×10 过渡教学、章节制解锁、无尽限时/悠闲双模式与首页横幅、
   好友榜扩为今日/主线/无尽限时/无尽悠闲四榜四 key；旧主线进度按
   `CONTENT_VERSION=6` 重置并从第 1 关开始，侧线数据保留；
-  `assets/cats/` 预置 16 张 384×384 透明底运行时贴图（v1.2.0 未接入渲染，
-  不改变玩法与包体上限）；`config.VERSION = '1.2.0'`、`config.STAGE = 'S9'`；
+  `assets/cats/` 预置 16 张 384×384 透明底运行时贴图（v1.2.0 封版提交只入包、
+  未接入渲染）；`config.VERSION = '1.2.0'`、`config.STAGE = 'S9'`；
   冒烟 788 项全绿，生成/音频/批量/预览命令全部通过；Git 标签 `v1.2.0`。
+- 猫咪运行时贴图接入（v1.2.0 之后，未打新标签）：`platform/images.js` 是包内图片
+  唯一加载层（唯一 `wx.createImage` 调用方，带缓存与并发排队，失败返回 null）；
+  `ui/cat-art.js` 按 `assets/cats/<id>.png` 解析，`App.start` 异步 `preload()`
+  16 张，不阻塞启动。`draw.catFace` 签名不变：贴图就绪时一次 `drawImage`
+  （384 画布内容宽度约 76%，与程序化猫头宽度对齐），`opts.alpha` 仍生效；
+  未就绪或失败回退参数化猫头。贴图是静态表情，`opts.expression` / `opts.ink`
+  只对回退生效，结算与分享不再出现程序化 happy 脸；原画自带细白贴纸边，
+  属已知视觉细节。冒烟 790 项全绿（新增启动预加载、16 只猫 28px 贴图绘制、
+  程序化回退与分享海报二维码过滤断言）；主包仍约 2.6 MiB。
 - 画风底座真相：令牌集中在 `theme.js`（底色 `#F7F1E9`、暖棕文字 `#6E4A42`）；
   区域板向白色混入 12%，600 关 × 4 套皮肤实测最小相邻 ΔE 30.5
   （`skin-mint@M446`，断言 ≥ 30）。
@@ -318,7 +328,13 @@ node tools/build-preview.js       # 视觉验收（可选，open preview/index.h
   三宫格错峰（380/440/500ms），单段 180ms；只做视觉、不锁输入，
   `parallax` 锚点在 `layout.home().deco`，命中矩形不随视差移动。
   绘制代码禁止写死 hex。
-- 猫咪形象真相：`data/cats.js` 每只猫带 `ear`（point/round/fold）、
+- 猫咪形象真相：运行时优先绘制 `assets/cats/<id>.png` 贴图（384×384 RGBA，
+  内容宽度约 76%，同一画布居中缩放到目标尺寸）。加载只走 `platform/images.js`，
+  解析只走 `ui/cat-art.js`，`App.start` 异步 `preload()` 16 张；贴图未就绪或
+  加载失败时回退参数化猫头，不阻塞启动。`draw.catFace` 签名不变，贴图分支
+  只做一次 `drawImage`，`opts.alpha` 生效；贴图为静态表情，`opts.expression` /
+  `opts.ink` 仅对程序化回退有效，不得据此臆造贴图表情切换。
+  以下参数表保留用于回退与六元组校验：`data/cats.js` 每只猫带 `ear`（point/round/fold）、
   `eyes`（dot/sparkle/gentle/wide/happy/sleepy）、
   `mouth`（smile/w/open/tongue/line/pout/smirk/fang）、
   `pattern`（plain/blaze/tabby/muzzle/spot/calico；三花带 `patch2` 双色斑块）、
@@ -329,7 +345,7 @@ node tools/build-preview.js       # 视觉验收（可选，open preview/index.h
   浅色脸用深色实心眼。底色统一为低饱和马卡龙（奶油白/浅粉/薄荷/淡黄/
   天空蓝/浅紫 + 橘/灰/炭等点缀），浅色猫轮廓走 `catLine` 暖棕细线，
   深色猫自动换浅色轮廓，线宽统一 `0.065R`。
-  `draw.catFace` 签名不变，内部按参数绘制，`opts.expression` 支持
+  程序化回退内部按参数绘制，`opts.expression` 支持
   normal/happy/surprised/sleepy（未知值回退 normal；缺参数回退
   point/dot/smile/plain/无配饰）。结算页传 happy；
   光影为左上柔光 + 下半脸浅阴影：大图（size > 64）用一次径向/线性渐变，
@@ -539,6 +555,9 @@ node tools/build-preview.js       # 视觉验收（可选，open preview/index.h
   v1.2.0（2026-12-10）：`config.VERSION` 提升到 `1.2.0`、`STAGE` 为 `S9`，
   Git 标签 `v1.2.0`，冒烟 788 项全绿；上线后的真机抽测项不变，
   无尽模式大厅/对局/结算、四榜滚动与好友榜无尽成绩的托管读写仍需真机抽测。
+  封版后已接入 16 张猫咪运行时贴图（未打新标签），冒烟 790 项全绿；
+  真机 `wx.createImage` 读取包内 PNG、各尺寸清晰度、加载失败回退与
+  静态表情的观感仍需抽测，未复现问题前不改贴图加载结构。
   v0.9.3 海报固定二维码已通过冒烟与本地预览，但真机微信扫码/长按识别、
   `wx.showShareImageMenu` 对 PNG 的接受度、不同基础库 `wx.createImage`
   读取包内路径仍需抽测；入口码是固定官方码，不做动态码或邀请统计。

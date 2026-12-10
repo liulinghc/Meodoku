@@ -1,9 +1,9 @@
 /**
- * 程序化绘制：猫头、X、图标、色带。
- * 这是 S1 的占位美术层；最终美术替换后，这些函数改为 drawImage 即可，
- * 调用方签名保持不变。
+ * 绘制层：猫头（优先运行时贴图，缺图时程序化回退）、X、图标、色带。
+ * 猫咪贴图经 ui/cat-art 与 platform/images 加载，调用方签名保持不变。
  */
 var themeBase = require('../data/theme').base;
+var catArt = require('./cat-art');
 
 /* ---------------- 颜色工具 ---------------- */
 
@@ -721,7 +721,8 @@ function drawCatAccessory(ctx, cx, cy, R, type, accColor, ink, hasDetail) {
  * 浅色猫用暖棕细线，深色猫自动换浅色轮廓；大图用一次渐变做柔光，
  * 棋盘小图用平涂，避免大量猫头每帧创建渐变对象。
  * opts.expression: normal / happy / surprised / sleepy。
- * 签名保持不变，美术替换时内部改成 drawImage 即可。
+ * 优先绘制 assets/cats/<id>.png 运行时贴图；图片未就绪或加载失败时回退参数化猫头。
+ * 贴图为静态表情，expression/ink 只影响程序化回退；opts.alpha 对两者都生效。
  */
 function catFace(r, cx, cy, size, cat, opts) {
   var ctx = r.ctx;
@@ -734,6 +735,18 @@ function catFace(r, cx, cy, size, cat, opts) {
   var detailInk = dark ? ink : themeBase.color.catLine;
   var lw = Math.max(1, R * 0.065);
   var alphaValue = (opts && opts.alpha != null) ? opts.alpha : 1;
+  var img = (cat && cat.id) ? catArt.get(cat.id) : null;
+
+  // 贴图已按 384 画布归一化（内容宽度约 76%），与程序化猫头宽度对齐；
+  // 图片是静态表情，expression/ink 只对程序化回退生效。图片未就绪或失败时走下面的原绘制。
+  if (img) {
+    ctx.save();
+    ctx.globalAlpha = alphaValue;
+    ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+    ctx.restore();
+    return;
+  }
+
   var expr = pick(opts && opts.expression, CAT_EXPRESSIONS, 'normal');
   var ear = pick(cat.ear, CAT_EARS, 'point');
   var eyeStyle = pick(cat.eyes, CAT_EYES, 'dot');

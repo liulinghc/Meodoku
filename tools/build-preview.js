@@ -304,7 +304,20 @@ var RUNTIME = String.raw`
         o.success({ data: [{ openId: 'self', nickName: '我', avatarUrl: '' }] });
       }
     },
-    createImage: function () { return document.createElement('img'); },
+    // 包内图片路径以 assets/ 开头；预览页在 preview/ 下，补 ../ 回到项目根。
+    createImage: function () {
+      var img = document.createElement('img');
+      var src = '';
+      Object.defineProperty(img, 'src', {
+        configurable: true,
+        get: function () { return src; },
+        set: function (v) {
+          src = String(v || '');
+          img.setAttribute('src', src.indexOf('assets/') === 0 ? '../' + src : src);
+        }
+      });
+      return img;
+    },
     // 预览专用音效桩：普通 HTMLAudio，路径相对 preview/ 回到项目根。
     createInnerAudioContext: function () {
       var el = null;
@@ -503,6 +516,10 @@ var RUNTIME = String.raw`
       }
     }
   }
+
+  // 预览专用：?frames=N 手动推进动画，便于无头浏览器/截图工具等静态环境取景
+  var frames = parseInt(q.get('frames') || '0', 10);
+  for (var fi = 0; fi < frames; fi++) app.frame(0.05);
 })();
 `;
 
