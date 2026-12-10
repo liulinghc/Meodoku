@@ -3831,8 +3831,8 @@ check('主域配置与开放数据域使用同一组托管 key',
   configUI.LEADERBOARD_KEY_ENDLESS_TIMED === rankCore.ENDLESS_TIMED_KEY &&
   configUI.LEADERBOARD_KEY_ENDLESS_CASUAL === rankCore.ENDLESS_CASUAL_KEY);
 check('好友排行配置与开放数据域声明',
-  configUI.VERSION === '1.1.2' &&
-  configUI.STAGE === 'S8' &&
+  configUI.VERSION === '1.2.0' &&
+  configUI.STAGE === 'S9' &&
   configUI.LEADERBOARD_KEY_DAILY === 'md_daily_v1' &&
   configUI.LEADERBOARD_KEY_MAIN === 'md_main_v1' &&
   configUI.LEADERBOARD_KEY_ENDLESS_TIMED === 'md_endless_time_v1' &&
