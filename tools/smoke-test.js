@@ -86,6 +86,7 @@ function FakeCtx() {
   this.texts = [];
   this.strokes = [];
   this.images = [];
+  this.fills = [];
 }
 ['setTransform', 'clearRect', 'fillRect', 'beginPath', 'closePath', 'moveTo', 'lineTo',
   'arcTo', 'arc', 'rect', 'clip', 'fill', 'stroke', 'save', 'restore',
@@ -98,6 +99,12 @@ FakeCtx.prototype.clearRect = function () {
   this.texts.length = 0;
   this.strokes.length = 0;
   this.images.length = 0;
+  this.fills.length = 0;
+};
+// 记录 fillRect：棋盘缓存层的顶光/底影用平涂色带，不经过 stroke
+FakeCtx.prototype.fillRect = function (x, y, w, h) {
+  this.ops++;
+  this.fills.push({ style: this.fillStyle, x: x, y: y, w: w, h: h });
 };
 FakeCtx.prototype.stroke = function () {
   this.ops++;
@@ -786,6 +793,24 @@ check('新档只解锁第 1 关', app.progress.isUnlocked(1) && !app.progress.is
 var HomeScene = require('../js/ui/screens/home');
 var homeIntro = new HomeScene(app);
 homeIntro.L = app.layout.home();
+
+// 首页背景两团色斑：提高到 28% 贴近猫贴纸的奶油底，仍是平涂、不抢主体
+var homeCircleLog = [];
+var realHomeCircle = app.renderer.circle;
+app.renderer.circle = function (cx, cy, radius, color) {
+  homeCircleLog.push({ radius: radius, color: color, alpha: this.ctx.globalAlpha });
+  return realHomeCircle.apply(this, arguments);
+};
+homeIntro._renderBg(app.renderer);
+app.renderer.circle = realHomeCircle;
+var blobCalls = homeCircleLog.filter(function (c) { return c.alpha === 0.28; });
+check('首页两团背景色斑保持 28% 透明度',
+  blobCalls.length === 2 &&
+  blobCalls.some(function (c) { return c.color === app.theme.color.brandSoft; }) &&
+  blobCalls.some(function (c) { return c.color === app.theme.color.ctaSoft; }) &&
+  blobCalls.every(function (c) { return c.radius > 50; }),
+  'calls=' + blobCalls.length);
+
 homeIntro.t = 0.30;
 check('首页入场：标题与舞台先落位，按钮随后升起',
   homeIntro._intro(0).p === 1 && homeIntro._intro(0.12).p === 1 &&
@@ -1258,6 +1283,24 @@ check('预放猫点击无效，不能删除', l1.cells[givenCell] === 2 &&
   l1.moves === movesAtLock && app.toast.text === copy.toastGivenLocked,
   'cell=' + l1.cells[givenCell] + ' moves=' + l1.moves + ' toast=' + app.toast.text);
 
+// 落猫格接触阴影：每只猫下方两层扁椭圆，压在内衬之上、猫头之下
+var catShadowLog = [];
+var realEllipseFill = drawMod.ellipseFill;
+drawMod.ellipseFill = function (ctx, cx, cy, rx, ry, color) {
+  catShadowLog.push({ cx: cx, cy: cy, rx: rx, ry: ry, color: color });
+  return realEllipseFill.apply(this, arguments);
+};
+frames(app, 1);
+drawMod.ellipseFill = realEllipseFill;
+var catShadowSoft = drawMod.alpha(app.theme.color.catLine, 0.05);
+var catShadowCore = drawMod.alpha(app.theme.color.catLine, 0.07);
+var softShadows = catShadowLog.filter(function (e) { return e.color === catShadowSoft; });
+var coreShadows = catShadowLog.filter(function (e) { return e.color === catShadowCore; });
+check('每只猫下方绘制双层接触阴影',
+  softShadows.length === l1.givens.length && coreShadows.length === l1.givens.length &&
+  softShadows.concat(coreShadows).every(function (e) { return e.rx > e.ry && e.ry > 0; }),
+  'soft=' + softShadows.length + ' core=' + coreShadows.length + ' cats=' + l1.givens.length);
+
 // 引导关：无操作后在正确格显示“点两下”操作引导，阈值随关卡从 3 秒放宽到 10 秒
 var tutorialSvc = require('../js/services/tutorial');
 var gameCfg = require('../js/data/config');
@@ -1322,6 +1365,22 @@ check('通用交互关卡无预放/无高亮/无规则卡', game.index === 7 &&
 check('非教学关规则条三卡等亮', game._activeRule() === -1,
   'active=' + game._activeRule());
 check('静态棋盘图层已生成', !!game.boardLayer);
+// 棋盘缓存层：每格顶沿一条窄高光 + 底沿一条薄投影，只画一次，不进入每帧循环
+var boardCtx = game.boardLayer.layer.ctx;
+var tileHiStyle = drawMod.alpha(app.theme.color.card, 0.38);
+var tileShStyle = drawMod.alpha(app.theme.color.catLine, 0.075);
+var tileHiFills = boardCtx.fills.filter(function (f) { return f.style === tileHiStyle; });
+var tileShFills = boardCtx.fills.filter(function (f) { return f.style === tileShStyle; });
+check('棋盘每格缓存顶光与底影（各 N×N 条）',
+  tileHiFills.length === n * n && tileShFills.length === n * n &&
+  tileHiFills.every(function (f) { return f.w > 0 && f.h > 0; }) &&
+  tileShFills.every(function (f) { return f.w > 0 && f.h > 0; }),
+  'hi=' + tileHiFills.length + ' sh=' + tileShFills.length + ' n=' + n);
+check('棋盘底影位于顶光下方（同格垂直分层）',
+  tileShFills.every(function (f, i) {
+    return f.y > tileHiFills[i].y + f.h;
+  }),
+  tileShFills.length ? ('hiY=' + tileHiFills[0].y + ' shY=' + tileShFills[0].y) : 'none');
 check('棋盘不越界（底部色带之上）', G.board.y + G.board.size <= G.band.y + 0.5,
   'bottom=' + (G.board.y + G.board.size).toFixed(1) + ' band=' + G.band.y.toFixed(1));
 check('所有棋盘格子边长 ≥ 28px', G.geom.tile >= 28, 'tile=' + G.geom.tile.toFixed(1));
@@ -4796,6 +4855,17 @@ check('悠闲对局从 6×6 首层开始且不限时',
 check('无尽开局预放猫锁定',
   countCells(eg, 2) === egGiven &&
   Object.keys(eg.givenSet).length === egGiven);
+check('无尽棋盘缓存层与主线同样有顶光/底影', (function () {
+  if (!eg.boardLayer) return false;
+  var bc = eg.boardLayer.layer.ctx;
+  var hi = bc.fills.filter(function (f) {
+    return f.style === drawMod.alpha(app.theme.color.card, 0.38);
+  });
+  var sh = bc.fills.filter(function (f) {
+    return f.style === drawMod.alpha(app.theme.color.catLine, 0.075);
+  });
+  return hi.length === eg.n * eg.n && sh.length === eg.n * eg.n;
+})(), 'fills=' + (eg.boardLayer ? eg.boardLayer.layer.ctx.fills.length : 'none'));
 
 var freeIdx = -1;
 for (var efi = 0; efi < eg.cells.length; efi++) {
@@ -4807,6 +4877,27 @@ tapCell(app, eg, freeR, freeC);
 var cycle1 = eg.cells[freeIdx];
 tapCell(app, eg, freeR, freeC);
 var cycle2 = eg.cells[freeIdx];
+
+// 无尽对局的落猫接触阴影与主线一致
+var egShadowLog = [];
+var realEgEllipseFill = drawMod.ellipseFill;
+drawMod.ellipseFill = function (ctx, cx, cy, rx, ry, color) {
+  egShadowLog.push({ rx: rx, ry: ry, color: color });
+  return realEgEllipseFill.apply(this, arguments);
+};
+frames(app, 1);
+drawMod.ellipseFill = realEgEllipseFill;
+var egSoft = egShadowLog.filter(function (e) {
+  return e.color === drawMod.alpha(app.theme.color.catLine, 0.05);
+});
+var egCore = egShadowLog.filter(function (e) {
+  return e.color === drawMod.alpha(app.theme.color.catLine, 0.07);
+});
+check('无尽落猫同样绘制双层接触阴影',
+  egSoft.length === countCells(eg, 2) && egCore.length === countCells(eg, 2) &&
+  egSoft.every(function (e) { return e.rx > e.ry; }),
+  'soft=' + egSoft.length + ' core=' + egCore.length + ' cats=' + countCells(eg, 2));
+
 tap(eg.L.endless.undo.cx, eg.L.endless.undo.cy);
 var cycle3 = eg.cells[freeIdx];
 tap(eg.L.endless.undo.cx, eg.L.endless.undo.cy);

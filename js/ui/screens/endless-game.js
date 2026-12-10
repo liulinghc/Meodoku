@@ -562,8 +562,22 @@ EndlessGameScene.prototype._buildBoardLayer = function () {
   for (var row = 0; row < this.n; row++) {
     for (var col = 0; col < this.n; col++) {
       var rc = app.layout.cellRect(geom, row, col);
+      var tx = margin + rc.x;
+      var ty = margin + rc.y;
       var color = this._regionColor(this.regions[row * this.n + col]);
-      lr.roundRect(margin + rc.x, margin + rc.y, rc.size, rc.size, geom.radius, color);
+      lr.roundRect(tx, ty, rc.size, rc.size, geom.radius, color);
+
+      // 与主线棋盘同一套贴纸质感：顶沿窄高光 + 底沿薄投影，只画进缓存层
+      var hiH = Math.max(1.5 * s, rc.size * 0.05);
+      var shH = Math.max(2 * s, rc.size * 0.085);
+      ctx.save();
+      lr.roundPath(tx, ty, rc.size, rc.size, geom.radius);
+      ctx.clip();
+      ctx.fillStyle = draw.alpha(th.color.card, 0.38);
+      ctx.fillRect(tx, ty, rc.size, hiH);
+      ctx.fillStyle = draw.alpha(th.color.catLine, 0.075);
+      ctx.fillRect(tx, ty + rc.size - shH, rc.size, shH);
+      ctx.restore();
     }
   }
   return { layer: layer, x: L.board.x - margin, y: L.board.y - margin };
@@ -622,6 +636,15 @@ EndlessGameScene.prototype._renderBoard = function (r) {
       }
       var ease = 1 - Math.pow(1 - k, 3);
       var scale = 0.72 + 0.28 * ease + 0.06 * pop;
+
+      // 与主线一致的接触阴影：内衬之上、猫头之下，随落猫缩放联动
+      var shCX = cx;
+      var shCY = cy + rc.size * 0.415;
+      draw.ellipseFill(r.ctx, shCX, shCY, rc.size * 0.32 * scale, rc.size * 0.070 * scale,
+        draw.alpha(th.color.catLine, 0.05));
+      draw.ellipseFill(r.ctx, shCX, shCY, rc.size * 0.22 * scale, rc.size * 0.048 * scale,
+        draw.alpha(th.color.catLine, 0.07));
+
       r.ctx.save();
       r.ctx.translate(cx, cy);
       r.ctx.scale(1 + 0.10 * pop, 1 - 0.08 * pop);

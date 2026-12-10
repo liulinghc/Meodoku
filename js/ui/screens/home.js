@@ -150,8 +150,9 @@ HomeScene.prototype._renderBg = function (r) {
   var py = this.parY;
   var bg = d.parallax.bg;
 
-  // 远景色块最淡、跟随最少；手账元素略近；舞台光环贴着舞台移动
-  r.ctx.globalAlpha = 0.20;
+  // 远景色块最淡、跟随最少；手账元素略近；舞台光环贴着舞台移动。
+  // 两团色斑比子页面略重一点，接近猫咪贴纸的奶油底，但仍不抢主体。
+  r.ctx.globalAlpha = 0.28;
   r.circle(d.blobA.cx + px * bg, d.blobA.cy + py * bg, d.blobA.r, th.color.brandSoft);
   r.circle(d.blobB.cx + px * bg, d.blobB.cy + py * bg, d.blobB.r, th.color.ctaSoft);
   r.ctx.globalAlpha = 1;

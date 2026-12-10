@@ -8,7 +8,7 @@ var BASE = {
     bg: '#F7F1E9',            // 暖象牙底，贴近竞品的低饱和奶油纸感
     bgSunken: '#F0E6DA',
     card: '#FFFFFF',
-    border: '#E9DDD1',
+    border: '#EAD9C7',        // 卡片细描边：比原来更暖，贴近猫贴纸的暖棕体系
     text: '#6E4A42',          // 暖棕主文字，对比度仍 ≥ 7:1
     textSoft: '#9C867C',
     textOnColor: '#FFFFFF',
