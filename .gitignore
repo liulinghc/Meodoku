@@ -45,3 +45,4 @@ build/
 
 # 本机编辑器/工具配置
 .claude/
+AGENTS.md

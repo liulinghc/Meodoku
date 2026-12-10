@@ -78,6 +78,10 @@
       {
         "value": "CLAUDE.md",
         "type": "file"
+      },
+      {
+        "value": "AGENTS.md",
+        "type": "file"
       }
     ],
     "include": []
