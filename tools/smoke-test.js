@@ -4104,12 +4104,33 @@ check('好友排行配置与开放数据域声明',
 
 // 排行榜入口已放出；文字标签与热区仍只由 layout.home() 产出
 var homeBadgeLog = [];
+var homeGlyphColors = {};
 var homeRingCount = 0;
 var realHomeBadge = drawMod.stickerBadge;
 var realHomeStrokeCircle = app.renderer.strokeCircle;
+var realHomeGear = drawMod.iconGear;
+var realHomeCheckin = drawMod.iconCheckin;
+var realHomeGameClub = drawMod.iconGameClub;
+var realHomeTrophy = drawMod.iconTrophy;
 drawMod.stickerBadge = function (rr, cx, cy, radius, bg, ss) {
   homeBadgeLog.push({ cx: cx, cy: cy, r: radius, bg: bg });
   return realHomeBadge.apply(this, arguments);
+};
+drawMod.iconGear = function (rr, cx, cy, size, color) {
+  homeGlyphColors.gear = color;
+  return realHomeGear.apply(this, arguments);
+};
+drawMod.iconCheckin = function (rr, cx, cy, size, color) {
+  homeGlyphColors.checkin = color;
+  return realHomeCheckin.apply(this, arguments);
+};
+drawMod.iconGameClub = function (rr, cx, cy, size, color) {
+  homeGlyphColors.gameClub = color;
+  return realHomeGameClub.apply(this, arguments);
+};
+drawMod.iconTrophy = function (rr, cx, cy, size, color) {
+  homeGlyphColors.trophy = color;
+  return realHomeTrophy.apply(this, arguments);
 };
 app.renderer.strokeCircle = function (cx, cy, radius, color, lw) {
   var hc = app.theme.color;
@@ -4120,13 +4141,21 @@ app.renderer.strokeCircle = function (cx, cy, radius, color, lw) {
 };
 frames(app, 1);
 drawMod.stickerBadge = realHomeBadge;
+drawMod.iconGear = realHomeGear;
+drawMod.iconCheckin = realHomeCheckin;
+drawMod.iconGameClub = realHomeGameClub;
+drawMod.iconTrophy = realHomeTrophy;
 app.renderer.strokeCircle = realHomeStrokeCircle;
-check('首页四入口使用低饱和贴纸徽章',
+check('首页四入口统一白底贴纸徽章',
   homeBadgeLog.length === 4 &&
-  homeBadgeLog.filter(function (b) { return b.bg === app.theme.color.brandSoft; }).length === 2 &&
-  homeBadgeLog.filter(function (b) { return b.bg === app.theme.color.highlight; }).length === 1 &&
-  homeBadgeLog.filter(function (b) { return b.bg === app.theme.color.ctaSoft; }).length === 1,
+  homeBadgeLog.every(function (b) { return b.bg === app.theme.color.card; }),
   'badges=' + homeBadgeLog.map(function (b) { return b.bg; }).join(','));
+check('首页右侧入口图标统一暖棕，奖杯保留金色',
+  homeGlyphColors.gear === app.theme.color.text &&
+  homeGlyphColors.checkin === app.theme.color.text &&
+  homeGlyphColors.gameClub === app.theme.color.text &&
+  homeGlyphColors.trophy === app.theme.color.gold,
+  JSON.stringify(homeGlyphColors));
 check('首页入口标签提升到首页专用 12 号字',
   app.theme.font.homeEntry === 12);
 check('首页功能卡图标托带彩色细环',

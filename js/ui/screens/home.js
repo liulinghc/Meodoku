@@ -196,19 +196,19 @@ HomeScene.prototype._renderTop = function (r) {
 
   // 好友排行：金币胶囊下方的奖杯徽章（入口开关可随时隐藏）
   if (config.LEADERBOARD_ENTRY_ENABLED) {
-    draw.stickerBadge(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.ctaSoft, s);
+    draw.stickerBadge(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card, s);
     draw.iconTrophy(r, L.rank.cx, L.rank.cy, 25 * s, th.color.gold);
     this._renderEntryLabel(r, L.rank, copy.homeRank);
   }
 
   // 右侧竖列从上到下：设置 → 签到 → 游戏圈，图标下都带文字。
   // 设置放最上，紧贴胶囊下方；游戏圈放最下，可选能力缺失时只隐藏这一枚。
-  // 设置/游戏圈共用天蓝浅底，签到/排行榜共用金橙浅底，避免四色彩虹。
-  draw.stickerBadge(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.brandSoft, s);
-  draw.iconGear(r, L.gear.cx, L.gear.cy, 25 * s, th.color.band);
+  // 四枚入口统一白底贴纸徽章，右侧三枚图标统一暖棕，奖杯保留金色作区分。
+  draw.stickerBadge(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card, s);
+  draw.iconGear(r, L.gear.cx, L.gear.cy, 25 * s, th.color.text);
   this._renderEntryLabel(r, L.gear, copy.homeSettings);
 
-  draw.stickerBadge(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.highlight, s);
+  draw.stickerBadge(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.card, s);
   draw.iconCheckin(r, L.checkin.cx, L.checkin.cy, 25 * s, th.color.text);
   this._renderEntryLabel(r, L.checkin, copy.homeCheckin);
   if (!this.app.signin.claimedToday() && !this.app.daily.guarded()) {
@@ -218,8 +218,8 @@ HomeScene.prototype._renderTop = function (r) {
   }
 
   if (this.app.gameClub && this.app.gameClub.available()) {
-    draw.stickerBadge(r, L.gameClub.cx, L.gameClub.cy, L.gameClub.r, th.color.brandSoft, s);
-    draw.iconGameClub(r, L.gameClub.cx, L.gameClub.cy, 25 * s, th.color.band);
+    draw.stickerBadge(r, L.gameClub.cx, L.gameClub.cy, L.gameClub.r, th.color.card, s);
+    draw.iconGameClub(r, L.gameClub.cx, L.gameClub.cy, 25 * s, th.color.text);
     this._renderEntryLabel(r, L.gameClub, copy.homeGameClub);
   }
 };
