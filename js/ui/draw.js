@@ -61,6 +61,34 @@ function softShadow(r, x, y, w, h, rad) {
   ctx.fill();
 }
 
+/**
+ * 贴纸徽章：浅色圆底 + 白色切边 + 圆内顶光/底影 + 双层软影。
+ * 首页入口与关卡节点共用，让图标和猫咪贴纸保持同一套厚度感。
+ */
+function stickerBadge(r, cx, cy, radius, bg, s) {
+  s = s || 1;
+  var ctx = r.ctx;
+  var hiH = Math.max(1.5 * s, radius * 0.24);
+  var shH = Math.max(2 * s, radius * 0.28);
+
+  r.circle(cx, cy + 2 * s, radius, themeBase.color.shadowSoft);
+  r.circle(cx, cy + 4 * s, radius, themeBase.color.shadowSofter);
+  r.circle(cx, cy, radius, bg);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = alpha(themeBase.color.card, 0.30);
+  ctx.fillRect(cx - radius, cy - radius, radius * 2, hiH);
+  ctx.fillStyle = alpha(themeBase.color.catLine, 0.06);
+  ctx.fillRect(cx - radius, cy + radius - shH, radius * 2, shH);
+  ctx.restore();
+
+  r.strokeCircle(cx, cy, radius - Math.max(1, 1.5 * s),
+    alpha(themeBase.color.card, 0.85), Math.max(1, 1.5 * s));
+}
+
 /* ---------------- 猫头 ---------------- */
 
 var CAT_EARS = { point: 1, round: 1, fold: 1 };
@@ -1678,6 +1706,7 @@ module.exports = {
   mix: mix,
   ellipseFill: ellipseFill,
   softShadow: softShadow,
+  stickerBadge: stickerBadge,
   catFace: catFace,
   catJoy: catJoy,
   xMark: xMark,

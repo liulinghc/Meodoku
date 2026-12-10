@@ -94,6 +94,7 @@ var BASE = {
     homeTitle: 42,
     homeKicker: 13,
     homeCatTag: 12,
+    homeEntry: 12,
     homeCta: 24
   },
 

@@ -1208,6 +1208,20 @@ check('地图路径与通关爪印参数已加入布局',
   mapLayout0.path.endPad > mapLayout0.nodeR &&
   mapLayout0.paws.size >= 16 * app.layout.s &&
   mapLayout0.paws.gap * 2 + mapLayout0.paws.size * 0.55 < mapLayout0.nodeR * 2);
+check('地图进度条加粗并带爪印标记参数',
+  mapLayout0.chapter.bar.h >= 7 * app.layout.s &&
+  mapLayout0.chapter.bar.paw > 0 &&
+  mapLayout0.chapter.bar.h <= 10 * app.layout.s);
+check('地图当前关探头与锁定角标参数在布局内',
+  mapLayout0.pin.offset > 0 && mapLayout0.pin.r > 0 &&
+  mapLayout0.pin.catSize > 0 &&
+  mapLayout0.lockBadge.offset > 0 && mapLayout0.lockBadge.r > 0 &&
+  mapLayout0.lockBadge.size > 0 &&
+  mapLayout0.pin.offset < 1 && mapLayout0.lockBadge.offset < 1);
+check('地图已通关路段爪印足迹参数可用',
+  mapLayout0.path.paw.size > 0 &&
+  mapLayout0.path.paw.spacing > mapLayout0.path.paw.size &&
+  mapLayout0.path.paw.side > 0);
 check('地图节点沿蛇形路径折返',
   nodes[0].x < nodes[1].x && nodes[1].x < nodes[2].x && nodes[2].x < nodes[3].x &&
   nodes[3].x === nodes[4].x && nodes[4].x > nodes[5].x,
@@ -2636,6 +2650,50 @@ var mapNodes3 = map3._computeNodes();
 check('已通关节点之间的路径段点亮，未通关段保持灰色',
   map3._segmentDone(mapNodes3[0], mapNodes3[1]) &&
   !map3._segmentDone(mapNodes3[1], mapNodes3[2]));
+var mapVisual = { badge: 0, lock: 0, pin: [], pawBrand: 0, barPaw: 0 };
+var mapBar = mapL.chapter.bar;
+var realMapBadge = drawMod.stickerBadge;
+var realMapCatFace = drawMod.catFace;
+var realMapIconLock = drawMod.iconLock;
+var realMapIconPaw = drawMod.iconPaw;
+drawMod.stickerBadge = function () {
+  mapVisual.badge++;
+  return realMapBadge.apply(this, arguments);
+};
+drawMod.catFace = function (rr, cx, cy, size, cat, opts) {
+  mapVisual.pin.push({ x: cx, y: cy, size: size, cat: cat });
+  return realMapCatFace.apply(this, arguments);
+};
+drawMod.iconLock = function () {
+  mapVisual.lock++;
+  return realMapIconLock.apply(this, arguments);
+};
+drawMod.iconPaw = function (rr, cx, cy, size, color) {
+  if (color === app.theme.color.band) mapVisual.pawBrand++;
+  if (color === app.theme.color.card &&
+    Math.abs(cy - (mapBar.y + mapBar.h / 2)) < 0.01) mapVisual.barPaw++;
+  return realMapIconPaw.apply(this, arguments);
+};
+map3.render(app.renderer);
+drawMod.stickerBadge = realMapBadge;
+drawMod.catFace = realMapCatFace;
+drawMod.iconLock = realMapIconLock;
+drawMod.iconPaw = realMapIconPaw;
+var mapCur = mapNodes3[2];
+check('地图节点改用贴纸徽章（含当前关探头底座）',
+  mapVisual.badge >= 4, 'badges=' + mapVisual.badge);
+check('地图锁定节点保留淡色关卡号与角标小锁',
+  mapVisual.lock === 17 && app.renderer.ctx.texts.indexOf('20') !== -1,
+  'locks=' + mapVisual.lock);
+check('地图当前关显示当前出战猫探头',
+  mapVisual.pin.length === 1 &&
+  mapVisual.pin[0].x > mapCur.x && mapVisual.pin[0].y < mapCur.y &&
+  mapVisual.pin[0].size > 0,
+  'pins=' + mapVisual.pin.length);
+check('已通关路径绘制品牌色爪印足迹',
+  mapVisual.pawBrand >= 2, 'paws=' + mapVisual.pawBrand);
+check('章节进度条填充端有白色爪印标记',
+  mapVisual.barPaw === 1, 'barPaw=' + mapVisual.barPaw);
 var navFrontier = app.save.data.unlocked;
 tap(map3.nextC.cx, map3.nextC.cy);
 map3.render(app.renderer);
@@ -4045,6 +4103,44 @@ check('好友排行配置与开放数据域声明',
   'version=' + configUI.VERSION + ' stage=' + configUI.STAGE);
 
 // 排行榜入口已放出；文字标签与热区仍只由 layout.home() 产出
+var homeBadgeLog = [];
+var homeRingCount = 0;
+var realHomeBadge = drawMod.stickerBadge;
+var realHomeStrokeCircle = app.renderer.strokeCircle;
+drawMod.stickerBadge = function (rr, cx, cy, radius, bg, ss) {
+  homeBadgeLog.push({ cx: cx, cy: cy, r: radius, bg: bg });
+  return realHomeBadge.apply(this, arguments);
+};
+app.renderer.strokeCircle = function (cx, cy, radius, color, lw) {
+  var hc = app.theme.color;
+  if (color === drawMod.alpha(hc.brand, 0.16) ||
+    color === drawMod.alpha(hc.cta, 0.16) ||
+    color === drawMod.alpha(hc.gold, 0.16)) homeRingCount++;
+  return realHomeStrokeCircle.apply(this, arguments);
+};
+frames(app, 1);
+drawMod.stickerBadge = realHomeBadge;
+app.renderer.strokeCircle = realHomeStrokeCircle;
+check('首页四入口使用低饱和贴纸徽章',
+  homeBadgeLog.length === 4 &&
+  homeBadgeLog.filter(function (b) { return b.bg === app.theme.color.brandSoft; }).length === 2 &&
+  homeBadgeLog.filter(function (b) { return b.bg === app.theme.color.highlight; }).length === 1 &&
+  homeBadgeLog.filter(function (b) { return b.bg === app.theme.color.ctaSoft; }).length === 1,
+  'badges=' + homeBadgeLog.map(function (b) { return b.bg; }).join(','));
+check('首页入口标签提升到首页专用 12 号字',
+  app.theme.font.homeEntry === 12);
+check('首页功能卡图标托带彩色细环',
+  homeRingCount === 3, 'rings=' + homeRingCount);
+app.renderer.begin();
+drawMod.stickerBadge(app.renderer, 100, 100, 20, app.theme.color.card, 1);
+var badgeHi = 0, badgeShade = 0;
+for (var bhI = 0; bhI < app.renderer.ctx.fills.length; bhI++) {
+  var bhStyle = app.renderer.ctx.fills[bhI].style;
+  if (bhStyle === drawMod.alpha(app.theme.color.card, 0.30)) badgeHi++;
+  if (bhStyle === drawMod.alpha(app.theme.color.catLine, 0.06)) badgeShade++;
+}
+check('贴纸徽章自带顶光与底影',
+  badgeHi === 1 && badgeShade === 1);
 frames(app, 1);
 check('首页四个入口都有文字标签',
   copyMod.homeRank === '排行榜' &&
@@ -5778,6 +5874,13 @@ check('小屏地图 20 个节点与盖章不越界',
   SMAP.paws.gap * 2 + SMAP.paws.size * 0.55 <= SMAP.nodeR * 2,
   'bottom=' + smapBottom.toFixed(1) + ' nodeR=' + SMAP.nodeR.toFixed(1) +
   ' pawW=' + (SMAP.paws.gap * 2 + SMAP.paws.size * 0.55).toFixed(1));
+check('小屏地图当前关探头与角标小锁不越界',
+  SMAP.list.w / 4 * 3.5 + SMAP.nodeR * SMAP.pin.offset + SMAP.pin.r <= 320 + 0.5 &&
+  smapStartY - SMAP.nodeR * SMAP.pin.offset - SMAP.pin.r >=
+    SMAP.chapter.y + SMAP.chapter.h &&
+  SMAP.chapter.bar.h >= 6 * small.s &&
+  SMAP.chapter.bar.paw < SMAP.chapter.bar.h * 2,
+  'pinRight=' + (SMAP.list.w / 4 * 3.5 + SMAP.nodeR * SMAP.pin.offset + SMAP.pin.r).toFixed(1));
 
 // 320×568 且带胶囊：顶栏让位后棋盘仍要可用
 var smallMenu = new Layout({

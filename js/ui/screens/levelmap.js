@@ -149,8 +149,8 @@ LevelmapScene.prototype._renderChapter = function (r) {
 
   this.prevC = ch.prev;
   this.nextC = ch.next;
-  this._renderChapterArrow(r, ch.prev, -1, dim, s, th);
-  this._renderChapterArrow(r, ch.next, 1, dim, s, th);
+  this._renderChapterArrow(r, ch.prev, -1, s, th);
+  this._renderChapterArrow(r, ch.next, 1, s, th);
 
   var titleX = ch.title.x;
   if (chapterLocked) {
@@ -169,23 +169,28 @@ LevelmapScene.prototype._renderChapter = function (r) {
     align: 'right'
   });
 
-  // 章节进度条：未解锁章节不填色
+  // 章节进度条：未解锁章节不填色；填充端压一枚白色小爪印作为进度标记
   var bar = ch.bar;
   r.roundRect(bar.x, bar.y, bar.w, bar.h, bar.h / 2, th.color.bgSunken);
   if (!chapterLocked && done > 0) {
     var fillW = Math.max(bar.h, bar.w * done / total);
     r.roundRect(bar.x, bar.y, fillW, bar.h, bar.h / 2, th.color.brand);
+    var pawX = bar.x + Math.max(bar.paw * 0.55,
+      Math.min(fillW, bar.w - bar.paw * 0.55));
+    draw.iconPaw(r, pawX, bar.y + bar.h / 2, bar.paw, th.color.card);
   }
 };
 
-/** 章节翻页圆钮：奶油底 + 细描边 + 左右箭头 */
-LevelmapScene.prototype._renderChapterArrow = function (r, a, dir, dim, s, th) {
-  r.circle(a.cx, a.cy, a.r, th.color.surfaceWarm);
+/** 章节翻页圆钮：白底 + 细描边 + 软影，按钮更像实体 */
+LevelmapScene.prototype._renderChapterArrow = function (r, a, dir, s, th) {
+  r.circle(a.cx, a.cy + 2 * s, a.r, th.color.shadowSoft);
+  r.circle(a.cx, a.cy + 4 * s, a.r, th.color.shadowSofter);
+  r.circle(a.cx, a.cy, a.r, th.color.card);
   r.strokeCircle(a.cx, a.cy, a.r, th.color.border, 1);
 
   var tipX = a.cx + dir * 3.5 * s;
   var tailX = a.cx - dir * 3.5 * s;
-  var color = draw.alpha(dim, 0.85);
+  var color = draw.alpha(th.color.text, 0.78);
   r.line(tailX, a.cy - 5.5 * s, tipX, a.cy, color, 2.2 * s);
   r.line(tipX, a.cy, tailX, a.cy + 5.5 * s, color, 2.2 * s);
 };
@@ -224,7 +229,7 @@ LevelmapScene.prototype._segmentDone = function (a, b) {
   return this.app.progress.isCompleted(a.index) && this.app.progress.isCompleted(b.index);
 };
 
-/** 相邻节点的虚线路径；两端都已通关的段落换成品牌色 */
+/** 相邻节点的虚线路径；两端都已通关的段落点亮并补上猫爪足迹 */
 LevelmapScene.prototype._renderPath = function (r, nodes) {
   var th = this.app.theme;
   var path = this.L.path;
@@ -240,10 +245,33 @@ LevelmapScene.prototype._renderPath = function (r, nodes) {
     var ux = dx / len;
     var uy = dy / len;
     var bothDone = this._segmentDone(a, b);
-    var color = bothDone ? th.color.brand : draw.alpha(th.color.textSoft, 0.26);
+    var color = bothDone ?
+      draw.alpha(th.color.brand, 0.55) : draw.alpha(th.color.textSoft, 0.32);
     var lw = bothDone ? path.width + 0.5 : path.width;
     this._dashLine(r, a.x + ux * pad, a.y + uy * pad,
       b.x - ux * pad, b.y - uy * pad, color, lw, path.dash, path.gap);
+    if (bothDone) this._renderPawTrail(r, a, b, ux, uy, len, pad, th);
+  }
+};
+
+/** 已通关路段：沿虚线左右交替盖品牌色爪印，方向跟随路径走向 */
+LevelmapScene.prototype._renderPawTrail = function (r, a, b, ux, uy, len, pad, th) {
+  var paw = this.L.path.paw;
+  var travel = len - pad * 2;
+  if (travel <= paw.size) return;
+  var count = Math.max(2, Math.floor(travel / paw.spacing));
+  var angle = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+
+  for (var i = 0; i < count; i++) {
+    var d = pad + travel * ((i + 0.5) / count);
+    var side = (i % 2 === 0 ? 1 : -1) * paw.side;
+    var px = a.x + ux * d - uy * side;
+    var py = a.y + uy * d + ux * side;
+    r.ctx.save();
+    r.ctx.translate(px, py);
+    r.ctx.rotate(angle + (i % 2 === 0 ? paw.tilt : -paw.tilt));
+    draw.iconPaw(r, 0, 0, paw.size, th.color.band);
+    r.ctx.restore();
   }
 };
 
@@ -258,6 +286,16 @@ LevelmapScene.prototype._dashLine = function (r, x1, y1, x2, y2, color, lw, dash
     var end = Math.min(len, t + dash);
     r.line(x1 + ux * t, y1 + uy * t, x1 + ux * end, y1 + uy * end, color, lw);
   }
+};
+
+/** 当前关：出战猫探头压在节点右上角，白底徽章 + 软影，不参与呼吸动画 */
+LevelmapScene.prototype._renderCurrentPin = function (r, node, s, th) {
+  var L = this.L;
+  var pin = L.pin;
+  var cx = node.x + L.nodeR * pin.offset;
+  var cy = node.y - L.nodeR * pin.offset;
+  draw.stickerBadge(r, cx, cy, pin.r, th.color.card, s);
+  draw.catFace(r, cx, cy + 1 * s, pin.catSize, this.app.collection.equippedCat(), {});
 };
 
 LevelmapScene.prototype._renderNodes = function (r) {
@@ -288,22 +326,28 @@ LevelmapScene.prototype._renderNodes = function (r) {
     }
 
     if (isDone) {
-      r.circle(node.x, node.y, L.nodeR, th.color.brand);
-      r.strokeCircle(node.x, node.y, L.nodeR - 1.5 * s,
-        draw.alpha(th.color.textOnColor, 0.20), 1.5 * s);
+      draw.stickerBadge(r, node.x, node.y, L.nodeR, th.color.brand, s);
     } else if (isCurrent) {
-      r.circle(node.x, node.y, L.nodeR, th.color.cta);
-      r.strokeCircle(node.x, node.y, L.nodeR - 1.5 * s,
-        draw.alpha(th.color.textOnColor, 0.22), 1.5 * s);
+      draw.stickerBadge(r, node.x, node.y, L.nodeR, th.color.cta, s);
     } else if (unlocked) {
-      r.circle(node.x, node.y, L.nodeR, th.color.card);
+      draw.stickerBadge(r, node.x, node.y, L.nodeR, th.color.card, s);
       r.strokeCircle(node.x, node.y, L.nodeR, th.color.border, 1.5);
     } else {
+      // 锁定节点：保持低对比但不再是一模一样的空锁，保留关卡号 + 角标小锁
+      r.circle(node.x, node.y + 2 * s, L.nodeR, th.color.shadowSofter);
       r.circle(node.x, node.y, L.nodeR, th.color.bgSunken);
-    }
-
-    if (!unlocked) {
-      draw.iconLock(r, node.x, node.y, 18 * s, th.color.textSoft);
+      r.text(String(node.index), node.x, node.y + 1, {
+        size: th.font.body,
+        weight: '700',
+        color: draw.alpha(th.color.textSoft, 0.70),
+        align: 'center'
+      });
+      var lb = L.lockBadge;
+      var lbx = node.x + L.nodeR * lb.offset;
+      var lby = node.y - L.nodeR * lb.offset;
+      r.circle(lbx, lby, lb.r, th.color.card);
+      r.strokeCircle(lbx, lby, lb.r, th.color.border, 1 * s);
+      draw.iconLock(r, lbx, lby, lb.size, th.color.textSoft);
       continue;
     }
 
@@ -314,6 +358,10 @@ LevelmapScene.prototype._renderNodes = function (r) {
       color: fg,
       align: 'center'
     });
+
+    if (isCurrent) {
+      this._renderCurrentPin(r, node, s, th);
+    }
 
     if (isDone) {
       // 通关盖章：白底橙色印章圈，压在节点右上角

@@ -844,7 +844,8 @@ Layout.prototype.levelmap = function () {
     progress: { x: this.w - margin - contentPad, y: chapterY + 21 * s },
     bar: {
       x: margin + contentPad, y: chapterY + 38 * s,
-      w: this.w - 2 * margin - contentPad * 2, h: 5 * s
+      w: this.w - 2 * margin - contentPad * 2, h: 8 * s,
+      paw: 10 * s
     }
   };
 
@@ -864,10 +865,18 @@ Layout.prototype.levelmap = function () {
     nodeGapMax: 104 * s,
     nodePadTop: 30 * s,
     nodePadBottom: 40 * s,
+    // 当前关的出战猫探头：白底徽章压在节点右上角，和已通关的印章区分
+    pin: { offset: 0.86, r: 13 * s, catSize: 23 * s },
+    // 锁定节点右上角的小锁；节点中心仍显示淡色关卡号
+    lockBadge: { offset: 0.72, r: 8 * s, size: 10 * s },
     // 通关评分：节点下方三枚爪印，尺寸/间距统一由布局产出
     paws: { size: 20 * s, gap: 13 * s, offset: 11 * s, emptyAlpha: 0.30 },
     // 节点间的虚线路径：手工分段绘制，不依赖 Canvas 的 setLineDash
-    path: { dash: 6 * s, gap: 5 * s, width: 3 * s, endPad: nodeR + 3 * s }
+    path: {
+      dash: 6 * s, gap: 5 * s, width: 3 * s, endPad: nodeR + 3 * s,
+      // 已通关路径上的猫爪足迹：尺寸、间距与左右错位统一由布局产出
+      paw: { size: 10 * s, spacing: 28 * s, side: 7 * s, tilt: 0.18 }
+    }
   };
 };
 

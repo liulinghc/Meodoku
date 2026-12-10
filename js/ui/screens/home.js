@@ -194,21 +194,22 @@ HomeScene.prototype._renderTop = function (r) {
     color: th.color.text
   });
 
-  // 好友排行：金币胶囊下方的奖杯圆钮（入口开关可随时隐藏）
+  // 好友排行：金币胶囊下方的奖杯徽章（入口开关可随时隐藏）
   if (config.LEADERBOARD_ENTRY_ENABLED) {
-    draw.iconCircle(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.card,
-      draw.iconTrophy, 24 * s, th.color.text);
+    draw.stickerBadge(r, L.rank.cx, L.rank.cy, L.rank.r, th.color.ctaSoft, s);
+    draw.iconTrophy(r, L.rank.cx, L.rank.cy, 25 * s, th.color.gold);
     this._renderEntryLabel(r, L.rank, copy.homeRank);
   }
 
   // 右侧竖列从上到下：设置 → 签到 → 游戏圈，图标下都带文字。
   // 设置放最上，紧贴胶囊下方；游戏圈放最下，可选能力缺失时只隐藏这一枚。
-  draw.iconCircle(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.card,
-    draw.iconGear, 24 * s, th.color.text);
+  // 设置/游戏圈共用天蓝浅底，签到/排行榜共用金橙浅底，避免四色彩虹。
+  draw.stickerBadge(r, L.gear.cx, L.gear.cy, L.gear.r, th.color.brandSoft, s);
+  draw.iconGear(r, L.gear.cx, L.gear.cy, 25 * s, th.color.band);
   this._renderEntryLabel(r, L.gear, copy.homeSettings);
 
-  draw.iconCircle(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.card,
-    draw.iconCheckin, 25 * s, th.color.text);
+  draw.stickerBadge(r, L.checkin.cx, L.checkin.cy, L.checkin.r, th.color.highlight, s);
+  draw.iconCheckin(r, L.checkin.cx, L.checkin.cy, 25 * s, th.color.text);
   this._renderEntryLabel(r, L.checkin, copy.homeCheckin);
   if (!this.app.signin.claimedToday() && !this.app.daily.guarded()) {
     var dr = 5 * s;
@@ -217,8 +218,8 @@ HomeScene.prototype._renderTop = function (r) {
   }
 
   if (this.app.gameClub && this.app.gameClub.available()) {
-    draw.iconCircle(r, L.gameClub.cx, L.gameClub.cy, L.gameClub.r, th.color.card,
-      draw.iconGameClub, 25 * s, th.color.text);
+    draw.stickerBadge(r, L.gameClub.cx, L.gameClub.cy, L.gameClub.r, th.color.brandSoft, s);
+    draw.iconGameClub(r, L.gameClub.cx, L.gameClub.cy, 25 * s, th.color.band);
     this._renderEntryLabel(r, L.gameClub, copy.homeGameClub);
   }
 };
@@ -226,7 +227,7 @@ HomeScene.prototype._renderTop = function (r) {
 HomeScene.prototype._renderEntryLabel = function (r, entry, text) {
   var th = this.app.theme;
   r.text(text, entry.cx, entry.labelY, {
-    size: th.font.small,
+    size: th.font.homeEntry,
     weight: '600',
     color: th.color.text,
     align: 'center'
@@ -407,8 +408,11 @@ HomeScene.prototype._renderCards = function (r) {
     r.roundRect(card.x, card.y, card.w, card.h, th.radius.card, def.bg);
     r.strokeRoundRect(card.x, card.y, card.w, card.h, th.radius.card,
       draw.alpha(def.fg, 0.20), 1);
-    r.circle(cx, card.y + 27 * s, 16 * s, th.color.card);
-    def.icon(r, cx, card.y + 27 * s, 18 * s, def.fg);
+    var iconCY = card.y + 27 * s;
+    r.circle(cx, iconCY + 2 * s, 16 * s, th.color.shadowSoft);
+    r.circle(cx, iconCY, 16 * s, th.color.card);
+    r.strokeCircle(cx, iconCY, 15 * s, draw.alpha(def.fg, 0.16), 1 * s);
+    def.icon(r, cx, iconCY, 20 * s, def.fg);
     r.text(def.title, cx, card.y + 54 * s, {
       size: th.font.small,
       weight: '700',
