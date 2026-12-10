@@ -174,6 +174,13 @@ ResultScene.prototype._renderCat = function (r) {
   ctx.translate(0, st.dy);
   r.circle(L.cat.cx, L.cat.cy + 3 * s, L.cat.r, th.color.card);
   r.strokeCircle(L.cat.cx, L.cat.cy + 3 * s, L.cat.r, th.color.border, 1);
+  // 贴纸表情是静态的，庆祝情绪由猫头后方的星星/爱心层补足；
+  // 降低动效时只保留静止贴纸，不锁输入。
+  draw.catJoy(r, L.cat.cx, L.cat.cy + bob, L.cat.size, {
+    t: this.t,
+    motion: !this.app.motionOff(),
+    scale: 0.82 + 0.18 * st.ease
+  });
   draw.catFace(r, L.cat.cx, L.cat.cy + bob, L.cat.size, cat, { expression: 'happy' });
   ctx.restore();
 };

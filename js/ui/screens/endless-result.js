@@ -70,6 +70,11 @@ EndlessResultScene.prototype.render = function (r) {
   var catScale = app.motionOff() ? 1 : (0.82 + 0.18 * uiKit.easeOutBack(catA));
   if (catA > 0) {
     r.ctx.globalAlpha = catA;
+    // 与主线结算同一套庆祝贴纸；贴图本身表情不变，只补氛围
+    draw.catJoy(r, L.cat.cx, L.cat.cy, L.cat.size * catScale, {
+      t: this.t,
+      motion: !app.motionOff()
+    });
     draw.catFace(r, L.cat.cx, L.cat.cy, L.cat.size * catScale,
       app.collection.equippedCat(), { expression: 'happy' });
     r.ctx.globalAlpha = 1;

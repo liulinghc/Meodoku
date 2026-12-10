@@ -1092,6 +1092,49 @@ check('未知表情安全回退到 normal（程序化回退）',
 check('旧数据缺少外观参数时向后兼容',
   faceOps({ base: '#CCCCCC', patch: '#FFFFFF', inner: '#F4B8C8' }, 44) > 0);
 
+/* ---------------- 2b. 猫咪庆祝贴纸 ---------------- */
+
+check('catJoy 绘制接口存在且签名稳定',
+  typeof drawMod.catJoy === 'function' && drawMod.catJoy.length === 5);
+
+// catJoy 每枚贴纸 rotate 一次；椭圆高光走 translate/scale，不会干扰计数
+function joyRun(motion, t, size) {
+  var c = new FakeCtx();
+  var turns = [];
+  c.rotate = function (angle) { this.ops++; turns.push(angle); };
+  drawMod.catJoy({ ctx: c }, 100, 100, size == null ? 120 : size,
+    { motion: motion, t: t });
+  return { ops: c.ops, strokes: c.strokes, images: c.images, turns: turns };
+}
+
+var joyStatic0 = joyRun(false, 0);
+var joyStatic5 = joyRun(false, 5);
+var joyAnim0 = joyRun(true, 0);
+var joyAnim5 = joyRun(true, 5);
+check('庆祝贴纸为 6 枚且不依赖图片资源',
+  joyStatic0.turns.length === 6 && joyStatic0.images.length === 0 && joyStatic0.ops > 0,
+  'stickers=' + joyStatic0.turns.length + ' images=' + joyStatic0.images.length);
+check('庆祝贴纸沿用白贴纸边 + 暖棕细线',
+  (function () {
+    var whites = 0;
+    var lines = 0;
+    for (var i = 0; i < joyStatic0.strokes.length; i++) {
+      if (joyStatic0.strokes[i].color === app.theme.color.card) whites++;
+      if (joyStatic0.strokes[i].color === app.theme.color.catLine) lines++;
+    }
+    return whites === 6 && lines === 6;
+  })(),
+  'strokes=' + JSON.stringify(joyStatic0.strokes));
+check('分享卡静态贴纸不随时间浮动（motion: false）',
+  JSON.stringify(joyStatic0.turns) === JSON.stringify(joyStatic5.turns));
+check('结算页贴纸随时间轻微浮动（motion: true）',
+  JSON.stringify(joyAnim0.turns) !== JSON.stringify(joyAnim5.turns));
+check('catJoy 缺省 opts 安全绘制', (function () {
+  var c = new FakeCtx();
+  drawMod.catJoy({ ctx: c }, 100, 100, 60);
+  return c.ops > 0;
+})());
+
 /* ---------------- 3. 页面跳转 ---------------- */
 
 console.log('[3] 导航');
@@ -1574,6 +1617,52 @@ var resultTextsEnd = app.renderer.ctx.texts.slice();
 check('结算数字滚动到最终值',
   resultTextsEnd.indexOf(fmtResult.duration(result.info.timeMs)) >= 0 &&
   resultTextsEnd.indexOf(String(result.info.moves)) >= 0);
+
+// 贴纸层挂在猫头锚点上、先于猫脸绘制；降低动效时只静止不隐藏
+check('结算页在猫咪后方绘制庆祝贴纸', (function () {
+  var realJoy = drawMod.catJoy;
+  var calls = [];
+  drawMod.catJoy = function (rr, cx, cy, size, opts) {
+    calls.push({ cx: cx, cy: cy, size: size, motion: opts && opts.motion });
+    return realJoy(rr, cx, cy, size, opts);
+  };
+  var st = app.save.data.settings || (app.save.data.settings = {});
+  var reduceBefore = st.reduceMotion;
+  try {
+    st.reduceMotion = false;
+    result.t = 1.2;
+    app.renderer.begin();
+    result.render(app.renderer);
+  } finally {
+    st.reduceMotion = reduceBefore;
+    drawMod.catJoy = realJoy;
+  }
+  return calls.length === 1 &&
+    Math.abs(calls[0].cx - R.cat.cx) < 0.5 &&
+    Math.abs(calls[0].cy - R.cat.cy) <= 2.5 * app.layout.s &&
+    calls[0].size > 0 &&
+    calls[0].motion === true;
+})(), 'cat=' + JSON.stringify(R.cat));
+check('降低动效时结算贴纸照常绘制但保持静止', (function () {
+  var realJoy = drawMod.catJoy;
+  var calls = [];
+  drawMod.catJoy = function (rr, cx, cy, size, opts) {
+    calls.push(opts || {});
+    return realJoy(rr, cx, cy, size, opts);
+  };
+  var st = app.save.data.settings || (app.save.data.settings = {});
+  var reduceBefore = st.reduceMotion;
+  try {
+    st.reduceMotion = true;
+    result.t = 1.2;
+    app.renderer.begin();
+    result.render(app.renderer);
+  } finally {
+    st.reduceMotion = reduceBefore;
+    drawMod.catJoy = realJoy;
+  }
+  return calls.length === 1 && calls[0].motion === false;
+})());
 check('新纪录缎带文案已绘制',
   resultTextsEnd.indexOf(copy.resultBestTagNew) >= 0);
 check('结算彩纸分远近两层且不超过 24 个', (function () {
@@ -3428,6 +3517,22 @@ for (var shvi = 0; shvi < shVariants.length; shvi++) {
 }
 check('四类卡片与竖版海报均可本地绘制并导出',
   shVariantBad.length === 0, shVariantBad.slice(0, 3).join(','));
+var shJoyCalls = [];
+check('分享卡在猫咪后方绘制静态庆祝贴纸', (function () {
+  var realJoy = drawMod.catJoy;
+  drawMod.catJoy = function (rr, cx, cy, size, opts) {
+    shJoyCalls.push(opts || {});
+    return realJoy(rr, cx, cy, size, opts);
+  };
+  try {
+    shareCardMod.generate(app, ctxLevel, 'friend', function () {});
+    shareCardMod.generate(app, ctxLevel, 'poster', function () {});
+  } finally {
+    drawMod.catJoy = realJoy;
+  }
+  return shJoyCalls.length === 2 &&
+    shJoyCalls.every(function (o) { return o.motion === false; });
+})(), 'calls=' + JSON.stringify(shJoyCalls));
 check('二维码本地图片只加载一次并复用',
   shareImageLog.loads.filter(function (src) {
     return src === shareCfg.SHARE_QR_PATH;
@@ -4756,6 +4861,22 @@ check('无尽结算展示层数/用时/金币与重试/返回',
   app.renderer.ctx.texts.indexOf(copy.endlessResultTitle) !== -1 &&
   app.renderer.ctx.texts.indexOf(copy.endlessResultRetry) !== -1 &&
   app.renderer.ctx.texts.indexOf(copy.endlessResultBack) !== -1);
+check('无尽结算同样绘制庆祝贴纸', (function () {
+  var realJoy = drawMod.catJoy;
+  var calls = [];
+  drawMod.catJoy = function (rr, cx, cy, size, opts) {
+    calls.push(opts || {});
+    return realJoy(rr, cx, cy, size, opts);
+  };
+  try {
+    casualEnd.t = 1;
+    app.renderer.begin();
+    casualEnd.render(app.renderer);
+  } finally {
+    drawMod.catJoy = realJoy;
+  }
+  return calls.length === 1 && calls[0].motion === true;
+})());
 checkNoBadText('无尽结算');
 var endlessResultL = app.layout.endlessResult();
 check('无尽结算按钮在屏内',

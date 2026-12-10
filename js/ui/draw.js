@@ -856,6 +856,98 @@ function catFace(r, cx, cy, size, cat, opts) {
   ctx.restore();
 }
 
+/* ---------------- 猫咪庆祝贴纸 ---------------- */
+
+/** 圆润爱心：与贴纸猫头同一套圆角、白边与暖棕细线 */
+function heartPath(ctx, cx, cy, s) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + s * 0.92);
+  ctx.bezierCurveTo(cx - s * 0.18, cy + s * 0.62, cx - s * 1.02, cy + s * 0.18,
+    cx - s * 0.92, cy - s * 0.30);
+  ctx.bezierCurveTo(cx - s * 0.84, cy - s * 0.82, cx - s * 0.16, cy - s * 0.86,
+    cx, cy - s * 0.40);
+  ctx.bezierCurveTo(cx + s * 0.16, cy - s * 0.86, cx + s * 0.84, cy - s * 0.82,
+    cx + s * 0.92, cy - s * 0.30);
+  ctx.bezierCurveTo(cx + s * 1.02, cy + s * 0.18, cx + s * 0.18, cy + s * 0.62,
+    cx, cy + s * 0.92);
+  ctx.closePath();
+}
+
+/**
+ * 庆祝贴纸的固定排布：只环绕猫头外侧，不覆盖五官。
+ * 半径/偏移都以猫头外接框 size 为单位，绘制层不再另写绝对坐标。
+ */
+var CAT_JOY = [
+  { shape: 'star', x: -0.49, y: -0.44, r: 0.088, rot: -0.22, color: 'coinFace', phase: 0.0 },
+  { shape: 'heart', x: 0.47, y: -0.43, r: 0.080, rot: 0.18, color: 'catBlush', phase: 1.7 },
+  { shape: 'star', x: 0.56, y: 0.03, r: 0.055, rot: 0.40, color: 'brand', phase: 3.1 },
+  { shape: 'dot', x: -0.56, y: 0.08, r: 0.034, rot: 0, color: 'success', phase: 4.4 },
+  { shape: 'star', x: -0.33, y: -0.59, r: 0.042, rot: 0.55, color: 'coinFace', phase: 5.2 },
+  { shape: 'heart', x: 0.50, y: 0.27, r: 0.045, rot: -0.26, color: 'catBlush', phase: 2.3 }
+];
+
+function joySticker(ctx, shape, size, color, alphaValue) {
+  ctx.beginPath();
+  if (shape === 'heart') heartPath(ctx, 0, 0, size);
+  else if (shape === 'dot') ctx.arc(0, 0, size, 0, Math.PI * 2);
+  else starPath(ctx, 0, 0, size);
+  ctx.closePath();
+
+  // 先描一圈白，再填色，最后内描暖棕：模拟猫咪贴图自带的白贴纸边。
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.2, size * 0.34);
+  ctx.strokeStyle = themeBase.color.card;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = Math.max(0.6, size * 0.075);
+  ctx.strokeStyle = themeBase.color.catLine;
+  ctx.stroke();
+
+  // 左上柔光高光，和猫头的大图柔光方向一致；小贴纸不画，避免糊成一团。
+  if (size > 4.5) {
+    ctx.save();
+    ctx.globalAlpha = alphaValue * 0.55;
+    ellipseFill(ctx, -size * 0.28, -size * 0.34, size * 0.18, size * 0.10,
+      themeBase.color.card);
+    ctx.restore();
+  }
+}
+
+/**
+ * 猫咪庆祝层：把星星/爱心/小圆点画在猫头后面，不改变贴图表情。
+ * opts.t 控制轻微浮动，opts.motion=false（降低动效）时保持静止；
+ * opts.scale 供入场弹入使用，opts.alpha 与调用方 globalAlpha 相乘。
+ */
+function catJoy(r, cx, cy, size, opts) {
+  var ctx = r.ctx;
+  var alphaValue = (opts && opts.alpha != null) ? opts.alpha : 1;
+  var inherited = ctx.globalAlpha == null ? 1 : ctx.globalAlpha;
+  var t = (opts && opts.t) || 0;
+  var motion = !(opts && opts.motion === false);
+  var scale = (opts && opts.scale != null) ? opts.scale : 1;
+
+  ctx.save();
+  for (var i = 0; i < CAT_JOY.length; i++) {
+    var it = CAT_JOY[i];
+    var fx = motion ? Math.cos(t * 1.3 + it.phase) * size * 0.004 : 0;
+    var fy = motion ? Math.sin(t * 1.9 + it.phase) * size * 0.008 : 0;
+    var pulse = motion ? 1 + Math.sin(t * 2.2 + it.phase) * 0.035 : 1;
+    var turn = it.rot + (motion ? Math.sin(t * 1.5 + it.phase) * 0.03 : 0);
+    var a = inherited * alphaValue;
+
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(cx + it.x * size + fx, cy + it.y * size + fy);
+    ctx.rotate(turn);
+    joySticker(ctx, it.shape, it.r * size * scale * pulse,
+      token(it.color, themeBase.color.cta), a);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 /* ---------------- X 标记 ---------------- */
 
 /** X 的几何与两笔进度，供通用 X 与棋盘 X 共用 */
@@ -1587,6 +1679,7 @@ module.exports = {
   ellipseFill: ellipseFill,
   softShadow: softShadow,
   catFace: catFace,
+  catJoy: catJoy,
   xMark: xMark,
   xMarkPartial: xMarkPartial,
   xMarkTile: xMarkTile,

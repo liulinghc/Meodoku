@@ -252,6 +252,12 @@ function drawStatsPoster(r, th, card, data, pad) {
   }
 }
 
+/** 分享卡固定静态：庆祝贴纸不浮动，导出图每次一致 */
+function drawJoyCat(r, cx, cy, size, cat) {
+  draw.catJoy(r, cx, cy, size, { motion: false });
+  draw.catFace(r, cx, cy, size, cat, { expression: 'happy' });
+}
+
 function drawLevelFriend(r, th, card, data, accent) {
   var left = card.x + 22;
   var y = card.y + 72;
@@ -273,7 +279,7 @@ function drawLevelFriend(r, th, card, data, accent) {
   var cx = card.x + card.w - 76;
   var cy = card.y + 158;
   r.circle(cx, cy, 55, accent.soft);
-  draw.catFace(r, cx, cy + 2, 96, data.cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 96, data.cat);
 }
 
 function drawChapterFriend(r, th, card, data, accent) {
@@ -298,7 +304,7 @@ function drawChapterFriend(r, th, card, data, accent) {
   var cx = card.x + card.w - 76;
   var cy = card.y + 158;
   r.circle(cx, cy, 55, accent.soft);
-  draw.catFace(r, cx, cy + 2, 96, data.cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 96, data.cat);
 }
 
 function drawDailyFriend(r, th, card, data, accent) {
@@ -325,7 +331,7 @@ function drawDailyFriend(r, th, card, data, accent) {
   var cx = card.x + card.w - 76;
   var cy = card.y + 158;
   r.circle(cx, cy, 55, accent.soft);
-  draw.catFace(r, cx, cy + 2, 96, data.cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 96, data.cat);
 }
 
 function wrapLines(r, text, maxW, size, weight, maxLines) {
@@ -370,7 +376,7 @@ function drawAlbumFriend(r, th, card, data, accent) {
   var cx = left + 94;
   var cy = card.y + 164;
   r.circle(cx, cy, 58, th.color.ctaSoft);
-  draw.catFace(r, cx, cy, 116, cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy, 116, cat);
 
   var tx = left + 174;
   var maxW = card.x + card.w - 22 - tx;
@@ -417,7 +423,7 @@ function drawLevelPoster(r, th, card, data, accent) {
     size: TYPE.kicker + 1, weight: '700', color: accent.main, align: 'center'
   });
   r.circle(cx, cy, 72, accent.soft);
-  draw.catFace(r, cx, cy + 2, 136, data.cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 136, data.cat);
   r.text(format(copy.shareLevelHead, data.levelIndex || 1), cx, card.y + 254, {
     size: TYPE.posterTitle, weight: '800', color: th.color.text, align: 'center'
   });
@@ -439,7 +445,7 @@ function drawChapterPoster(r, th, card, data, accent) {
     size: TYPE.kicker + 1, weight: '700', color: accent.main, align: 'center'
   });
   r.circle(cx, cy, 72, accent.soft);
-  draw.catFace(r, cx, cy + 2, 136, data.cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 136, data.cat);
   r.text(format(copy.shareChapterHead, data.chapter || 1), cx, card.y + 254, {
     size: TYPE.posterTitle, weight: '800', color: th.color.text, align: 'center'
   });
@@ -457,7 +463,7 @@ function drawDailyPoster(r, th, card, data, accent) {
     size: TYPE.kicker + 1, weight: '700', color: accent.main, align: 'center'
   });
   r.circle(cx, cy, 70, accent.soft);
-  draw.catFace(r, cx, cy + 2, 132, data.cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 132, data.cat);
   r.text(longDate(data.date), cx, card.y + 248, {
     size: TYPE.datePoster, weight: '800', color: th.color.text, align: 'center'
   });
@@ -484,7 +490,7 @@ function drawAlbumPoster(r, th, card, data, accent) {
     size: TYPE.kicker + 1, weight: '700', color: accent.main, align: 'center'
   });
   r.circle(cx, cy, 72, th.color.ctaSoft);
-  draw.catFace(r, cx, cy + 2, 138, cat, { expression: 'happy' });
+  drawJoyCat(r, cx, cy + 2, 138, cat);
 
   r.text(cat.name, cx, card.y + 250, {
     size: TYPE.name + 2, weight: '800', color: th.color.text, align: 'center'

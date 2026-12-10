@@ -14,6 +14,7 @@
  *   # 玩法说明：?scene=guide；子页面：?scene=daily | checkin | album | achievements | shop | settings | privacy
  *   # 好友排行：?scene=leaderboard（说明页）| &demo=list / main / timed / casual / settings
  *   # 无尽模式：?scene=endless（大厅，可加 &mode=casual）| ?scene=endless-result（结算演示）
+ *   # 分享卡：?scene=sharecard（5:4 好友卡）| &type=poster（3:4 海报），用于检查猫咪庆祝贴纸
  *
  * 注意：这是近似环境（尺寸固定 375×812、DPR=2），
  * 最终效果以微信开发者工具/真机为准。
@@ -408,7 +409,37 @@ var RUNTIME = String.raw`
     app.sm.top()._close();
   }
 
-  if (app && scene === 'map') {
+  if (app && scene === 'sharecard') {
+    // 预览专用：把分享卡画到独立 canvas 上覆盖主画面，方便检查贴纸与排版。
+    // 等贴图预热完成再生成，避免截图落到程序化回退脸。
+    var cardMod = load('js/ui/share-card.js');
+    var cardArt = load('js/ui/cat-art.js');
+    var cardType = q.get('type') === 'poster' ? 'poster' : 'friend';
+    var cardInfo = {
+      levelIndex: 12, n: 5, tier: 2, timeMs: 47000, moves: 10, paws: 3,
+      firstClear: true, coins: 30
+    };
+    function paintShareCard() {
+      var cardCtx = app.share.resultContext(cardInfo);
+      var cardCanvas = document.createElement('canvas');
+      var realCreate = wx.createCanvas;
+      wx.createCanvas = function () { return cardCanvas; };
+      try {
+        cardMod.generate(app, cardCtx, cardType, function () {});
+      } finally {
+        wx.createCanvas = realCreate;
+      }
+      cardCanvas.style.position = 'fixed';
+      cardCanvas.style.left = '0';
+      cardCanvas.style.top = '0';
+      cardCanvas.style.width = cardType === 'friend' ? '400px' : '375px';
+      cardCanvas.style.height = cardType === 'friend' ? '320px' : '500px';
+      cardCanvas.style.zIndex = '9999';
+      document.body.appendChild(cardCanvas);
+    }
+    if (cardArt.get('mo')) paintShareCard();
+    else cardArt.preload(paintShareCard);
+  } else if (app && scene === 'map') {
     app.sm.push('levelmap');
     if (q.get('demo') === 'progress') {
       for (var pi = 1; pi <= 5; pi++) app.progress.completeLevel(pi);
